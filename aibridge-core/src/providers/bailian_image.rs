@@ -90,6 +90,7 @@ impl BailianImageProvider {
             .unwrap_or_else(|| "https://dashscope.aliyuncs.com/v1".to_string())
             .trim_end_matches('/')
             .trim_end_matches("/v1")
+            .trim_end_matches("/compatible-mode")
             .to_string();
         Ok(Self {
             api_key,
