@@ -150,11 +150,15 @@ impl BailianVoiceProvider {
                 });
             }
 
-            let task_status = poll.output.and_then(|o| o.task_status).unwrap_or_default();
+            let output = poll.output;
+            let task_status = output
+                .as_ref()
+                .and_then(|o| o.task_status.clone())
+                .unwrap_or_default();
 
             match task_status.as_str() {
                 "SUCCEEDED" => {
-                    let results = poll.output.and_then(|o| o.results).unwrap_or_default();
+                    let results = output.and_then(|o| o.results).unwrap_or_default();
                     let transcription_url = results
                         .into_iter()
                         .find(|r| r.subtask_status.as_deref() == Some("SUCCEEDED"))
@@ -293,7 +297,7 @@ impl TTSProvider for BailianVoiceProvider {
         let mut audio_data: Vec<u8> = Vec::new();
 
         loop {
-            let msg = read.recv().await.map_err(|e| AiError::ProviderError {
+            let msg = read.next().await.map_err(|e| AiError::ProviderError {
                 provider: "tongyi".into(),
                 message: format!("ws recv: {}", e),
             })?;
