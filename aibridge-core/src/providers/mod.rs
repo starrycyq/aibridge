@@ -2,21 +2,25 @@ pub mod anthropic;
 pub mod cohere;
 pub mod deepgram;
 pub mod gemini;
+pub mod image;
 pub mod mistral;
 pub mod openai_compat;
+pub mod video;
 
 mod aws;
 mod google;
 
 use crate::error::{AiError, Result};
-use crate::provider::{Provider, ProviderConfig};
+use crate::provider::{ImageProvider, Provider, ProviderConfig, VideoProvider};
 use crate::providers::anthropic::AnthropicProvider;
 use crate::providers::aws::AwsBedrockProvider;
 use crate::providers::cohere::CohereProvider;
 use crate::providers::gemini::GeminiProvider;
 use crate::providers::google::GoogleProvider;
+use crate::providers::image::AgnesImageProvider;
 use crate::providers::mistral::MistralProvider;
 use crate::providers::openai_compat::OpenAiCompatProvider;
+use crate::providers::video::AgnesVideoProvider;
 
 /// 每个 provider 的默认模型（UI 模型下拉只能拿到 "provider:*"，服务端展开为真实模型名）
 pub fn default_model(provider: &str) -> &'static str {
@@ -195,4 +199,67 @@ pub fn create_provider(
 
 pub fn supported_providers() -> Vec<&'static str> {
     PROVIDER_ENV_MAP.iter().map(|(k, _)| *k).collect()
+}
+
+/// 创建图像 provider（当前仅 agnes，OpenAI 兼容 /images/generations）
+pub fn create_image_provider(
+    provider_key: &str,
+    mut config: ProviderConfig,
+) -> Result<Box<dyn ImageProvider>> {
+    if config.api_key.is_none() {
+        if let Some((_, env_var)) = PROVIDER_ENV_MAP.iter().find(|(k, _)| *k == provider_key) {
+            if !env_var.is_empty() {
+                config.api_key = std::env::var(env_var).ok();
+            }
+        }
+    }
+    if config.base_url.is_none() {
+        if let Some((_, url)) = PROVIDER_BASE_URLS.iter().find(|(k, _)| *k == provider_key) {
+            config.base_url = Some(url.to_string());
+        }
+    }
+
+    match provider_key {
+        "agnes" => Ok(Box::new(AgnesImageProvider::new(config)?)),
+        other => Err(AiError::ProviderNotFound {
+            provider: other.into(),
+            available: "agnes".into(),
+        }),
+    }
+}
+
+/// 创建视频 provider（当前仅 agnes，POST /videos 异步提交 + 轮询）
+pub fn create_video_provider(
+    provider_key: &str,
+    mut config: ProviderConfig,
+) -> Result<Box<dyn VideoProvider>> {
+    if config.api_key.is_none() {
+        if let Some((_, env_var)) = PROVIDER_ENV_MAP.iter().find(|(k, _)| *k == provider_key) {
+            if !env_var.is_empty() {
+                config.api_key = std::env::var(env_var).ok();
+            }
+        }
+    }
+    if config.base_url.is_none() {
+        if let Some((_, url)) = PROVIDER_BASE_URLS.iter().find(|(k, _)| *k == provider_key) {
+            config.base_url = Some(url.to_string());
+        }
+    }
+
+    match provider_key {
+        "agnes" => Ok(Box::new(AgnesVideoProvider::new(config)?)),
+        other => Err(AiError::ProviderNotFound {
+            provider: other.into(),
+            available: "agnes".into(),
+        }),
+    }
+}
+
+/// 图像/视频模型的默认值（ctx 与 CLI 用）
+pub fn default_media_model(kind: &str) -> &'static str {
+    match kind {
+        "image" => "agnes-image-2.1-flash",
+        "video" => "agnes-video-2.5-flash",
+        _ => "agnes-2.5-flash",
+    }
 }

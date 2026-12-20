@@ -448,6 +448,89 @@ impl Client {
             .await
     }
 
+    // ==================== image / video ====================
+
+    pub async fn images_generations_create(
+        &self,
+        model: &str,
+        prompt: &str,
+        size: Option<&str>,
+        n: Option<i32>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<ImageResult> {
+        match &self.mode {
+            ClientMode::Direct => {
+                let (provider_key, model_name) = Self::parse_model(model)?;
+                let provider = self.get_image_provider(&provider_key).await?;
+                provider
+                    .images_generations_create(&model_name, prompt, size, n, extra)
+                    .await
+            }
+            ClientMode::Daemon { base_url } => {
+                self.daemon_images(base_url, model, prompt, size, n, extra)
+                    .await
+            }
+        }
+    }
+
+    pub async fn videos_create(
+        &self,
+        model: &str,
+        prompt: &str,
+        mode: Option<&str>,
+        duration: Option<&str>,
+        size: Option<&str>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult> {
+        match &self.mode {
+            ClientMode::Direct => {
+                let (provider_key, model_name) = Self::parse_model(model)?;
+                let provider = self.get_video_provider(&provider_key).await?;
+                provider
+                    .videos_create(&model_name, prompt, mode, duration, size, extra)
+                    .await
+            }
+            ClientMode::Daemon { base_url } => {
+                self.daemon_videos(base_url, model, prompt, mode, duration, size, extra)
+                    .await
+            }
+        }
+    }
+
+    pub async fn videos_get(
+        &self,
+        video_id: &str,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult> {
+        match &self.mode {
+            ClientMode::Direct => {
+                let provider = self.get_video_provider("agnes").await?;
+                provider.videos_get(video_id, extra).await
+            }
+            ClientMode::Daemon { base_url } => {
+                self.daemon_videos_get(base_url, video_id, extra).await
+            }
+        }
+    }
+
+    async fn get_image_provider(&self, provider_key: &str) -> Result<Box<dyn ImageProvider>> {
+        let config = self
+            .provider_configs
+            .get(provider_key)
+            .cloned()
+            .unwrap_or_default();
+        crate::providers::create_image_provider(provider_key, config)
+    }
+
+    async fn get_video_provider(&self, provider_key: &str) -> Result<Box<dyn VideoProvider>> {
+        let config = self
+            .provider_configs
+            .get(provider_key)
+            .cloned()
+            .unwrap_or_default();
+        crate::providers::create_video_provider(provider_key, config)
+    }
+
     pub fn supported_providers() -> Vec<&'static str> {
         ProviderFactory::get_supported_providers()
     }
@@ -561,6 +644,120 @@ impl Client {
             .flatten();
 
         Ok(Box::pin(chunk_stream))
+    }
+
+    async fn daemon_images(
+        &self,
+        base_url: &str,
+        model: &str,
+        prompt: &str,
+        size: Option<&str>,
+        n: Option<i32>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<ImageResult> {
+        let mut body = serde_json::json!({ "model": model, "prompt": prompt });
+        if let Some(s) = size {
+            body["size"] = serde_json::json!(s);
+        }
+        if let Some(n) = n {
+            body["n"] = serde_json::json!(n);
+        }
+        if let Some(e) = extra {
+            if let Ok(obj) = e.as_object() {
+                for (k, v) in obj {
+                    body[k.as_str()] = v.clone();
+                }
+            }
+        }
+
+        let resp = self
+            .http_client
+            .post(format!("{}/v1/images/generations", base_url))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        if !status.is_success() {
+            return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, text)));
+        }
+        serde_json::from_str::<ImageResult>(&text)
+            .map_err(|e| AiError::DaemonHttp(format!("parse response: {}", e)))
+    }
+
+    async fn daemon_videos(
+        &self,
+        base_url: &str,
+        model: &str,
+        prompt: &str,
+        mode: Option<&str>,
+        duration: Option<&str>,
+        size: Option<&str>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult> {
+        let mut body = serde_json::json!({ "model": model, "prompt": prompt });
+        if let Some(m) = mode {
+            body["mode"] = serde_json::json!(m);
+        }
+        if let Some(d) = duration {
+            body["duration"] = serde_json::json!(d);
+        }
+        if let Some(s) = size {
+            body["size"] = serde_json::json!(s);
+        }
+        if let Some(e) = extra {
+            if let Ok(obj) = e.as_object() {
+                for (k, v) in obj {
+                    body[k.as_str()] = v.clone();
+                }
+            }
+        }
+
+        let resp = self
+            .http_client
+            .post(format!("{}/v1/videos", base_url))
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        if !status.is_success() {
+            return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, text)));
+        }
+        serde_json::from_str::<VideoResult>(&text)
+            .map_err(|e| AiError::DaemonHttp(format!("parse response: {}", e)))
+    }
+
+    async fn daemon_videos_get(
+        &self,
+        base_url: &str,
+        video_id: &str,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult> {
+        let resp = self
+            .http_client
+            .get(format!("{}/v1/videos/{}", base_url, video_id))
+            .send()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        if !status.is_success() {
+            return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, text)));
+        }
+        serde_json::from_str::<VideoResult>(&text)
+            .map_err(|e| AiError::DaemonHttp(format!("parse response: {}", e)))
     }
 }
 

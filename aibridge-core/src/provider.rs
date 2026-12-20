@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use crate::error::Result;
 use crate::message::{
-    ChatCompletionChunk, ChatCompletionResponse, ChatMessage, StreamingTranscriptionChunk, Tool,
-    TranscriptionResult,
+    ChatCompletionChunk, ChatCompletionResponse, ChatMessage, ImageResult,
+    StreamingTranscriptionChunk, Tool, TranscriptionResult, VideoResult,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -92,6 +92,44 @@ pub trait AudioProvider: Send + Sync {
         temperature: Option<f64>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<StreamingTranscriptionChunk>>>;
+}
+
+#[async_trait]
+pub trait VideoProvider: Send + Sync {
+    fn name(&self) -> &str;
+
+    /// 提交视频生成任务（异步：返回 video_id，后续轮询 videos_get）
+    async fn videos_create(
+        &self,
+        model: &str,
+        prompt: &str,
+        mode: Option<&str>,
+        duration: Option<&str>,
+        size: Option<&str>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult>;
+
+    /// 轮询视频任务状态（succeeded 时 url 可用）
+    async fn videos_get(
+        &self,
+        video_id: &str,
+        extra: Option<serde_json::Value>,
+    ) -> Result<VideoResult>;
+}
+
+#[async_trait]
+pub trait ImageProvider: Send + Sync {
+    fn name(&self) -> &str;
+
+    /// 生成图像（同步：返回 url 或 b64_json）
+    async fn images_generations_create(
+        &self,
+        model: &str,
+        prompt: &str,
+        size: Option<&str>,
+        n: Option<i32>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<ImageResult>;
 }
 
 pub struct ProviderFactory;

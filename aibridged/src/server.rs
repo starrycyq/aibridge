@@ -89,6 +89,9 @@ fn build_router(state: AppState) -> Router {
         .route("/health", get(handle_health))
         .route("/v1/models", get(handle_v1_models))
         .route("/v1/chat/completions", post(handle_v1_chat))
+        .route("/v1/images/generations", post(handle_v1_images))
+        .route("/v1/videos", post(handle_v1_videos))
+        .route("/v1/videos/:id", get(handle_v1_video_get))
         .route("/providers", get(handle_providers))
         .route("/keys", post(handle_set_key).get(handle_list_keys))
         .route(
@@ -373,6 +376,129 @@ fn expand_model_label(model: &str) -> String {
         }
     }
     model.to_string()
+}
+
+#[derive(serde::Deserialize)]
+struct ImagesRequest {
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    prompt: String,
+    #[serde(default)]
+    size: Option<String>,
+    #[serde(default)]
+    n: Option<i32>,
+    #[serde(default)]
+    extra: Option<serde_json::Value>,
+}
+
+/// 图像生成路由：key 从 key_store 取，调用方零 key
+async fn handle_v1_images(
+    State(state): State<AppState>,
+    Json(req): Json<ImagesRequest>,
+) -> Result<Response, (StatusCode, String)> {
+    let raw_model = req
+        .model
+        .clone()
+        .unwrap_or_else(|| aibridge_core::providers::default_media_model("image").to_string());
+    let model = expand_model_label(&raw_model);
+    let (provider_key, model_name) = model
+        .split_once(':')
+        .map(|(p, m)| (p.to_string(), m.to_string()))
+        .unwrap_or((model.clone(), model));
+
+    let config = {
+        let ks = state.key_store.lock().await;
+        get_config_for(&provider_key, &ks)
+    };
+    let provider = aibridge_core::providers::create_image_provider(&provider_key, config)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let result = provider
+        .images_generations_create(
+            &model_name,
+            &req.prompt,
+            req.size.as_deref(),
+            req.n,
+            req.extra,
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::to_value(&result).unwrap_or_default()).into_response())
+}
+
+#[derive(serde::Deserialize)]
+struct VideosRequest {
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    prompt: String,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    duration: Option<String>,
+    #[serde(default)]
+    size: Option<String>,
+    #[serde(default)]
+    extra: Option<serde_json::Value>,
+}
+
+/// 视频提交路由：异步任务，返回 video_id 供轮询
+async fn handle_v1_videos(
+    State(state): State<AppState>,
+    Json(req): Json<VideosRequest>,
+) -> Result<Response, (StatusCode, String)> {
+    let raw_model = req
+        .model
+        .clone()
+        .unwrap_or_else(|| aibridge_core::providers::default_media_model("video").to_string());
+    let model = expand_model_label(&raw_model);
+    let (provider_key, model_name) = model
+        .split_once(':')
+        .map(|(p, m)| (p.to_string(), m.to_string()))
+        .unwrap_or((model.clone(), model));
+
+    let config = {
+        let ks = state.key_store.lock().await;
+        get_config_for(&provider_key, &ks)
+    };
+    let provider = aibridge_core::providers::create_video_provider(&provider_key, config)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let result = provider
+        .videos_create(
+            &model_name,
+            &req.prompt,
+            req.mode.as_deref(),
+            req.duration.as_deref(),
+            req.size.as_deref(),
+            req.extra,
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::to_value(&result).unwrap_or_default()).into_response())
+}
+
+/// 视频轮询路由：GET /v1/videos/:id
+async fn handle_v1_video_get(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, (StatusCode, String)> {
+    let config = {
+        let ks = state.key_store.lock().await;
+        get_config_for("agnes", &ks)
+    };
+    let provider = aibridge_core::providers::create_video_provider("agnes", config)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let result = provider
+        .videos_get(&id, None)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::to_value(&result).unwrap_or_default()).into_response())
 }
 
 async fn handle_sync_chat(

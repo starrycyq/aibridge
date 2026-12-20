@@ -12,7 +12,9 @@ pub mod tracing;
 pub use client::{Client, ClientBuilder, ClientMode, DaemonEndpoint};
 pub use error::{AiError, Result};
 pub use message::*;
-pub use provider::{AudioProvider, Provider, ProviderConfig, ProviderFactory};
+pub use provider::{
+    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, VideoProvider,
+};
 pub use tools::Tools;
 
 use std::ffi::{CStr, CString};
@@ -1013,5 +1015,64 @@ mod tests {
 
         crate::agents::reset_active_run_context();
         assert!(get_active_run_context().is_none());
+    }
+
+    // === Image / Video Provider Tests ===
+    #[test]
+    fn test_default_media_models() {
+        assert_eq!(
+            crate::providers::default_media_model("image"),
+            "agnes-image-2.1-flash"
+        );
+        assert_eq!(
+            crate::providers::default_media_model("video"),
+            "agnes-video-2.5-flash"
+        );
+        assert_eq!(
+            crate::providers::default_media_model("other"),
+            "agnes-2.5-flash"
+        );
+    }
+
+    #[test]
+    fn test_create_image_provider() {
+        let mut config = crate::provider::ProviderConfig::default();
+        config.api_key = Some("sk-test".into());
+        let p = crate::providers::create_image_provider("agnes", config).unwrap();
+        assert_eq!(p.name(), "agnes");
+        assert!(crate::providers::create_image_provider("openai", config).is_err());
+    }
+
+    #[test]
+    fn test_create_video_provider() {
+        let mut config = crate::provider::ProviderConfig::default();
+        config.api_key = Some("sk-test".into());
+        let p = crate::providers::create_video_provider("agnes", config).unwrap();
+        assert_eq!(p.name(), "agnes");
+        assert!(crate::providers::create_video_provider("openai", config).is_err());
+    }
+
+    #[test]
+    fn test_image_result_serialization() {
+        let r = crate::message::ImageResult {
+            url: Some("https://x/a.png".into()),
+            b64_json: None,
+            task_id: Some("t1".into()),
+        };
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("https://x/a.png"));
+        assert!(json.contains("t1"));
+    }
+
+    #[test]
+    fn test_video_result_serialization() {
+        let r = crate::message::VideoResult {
+            video_id: Some("v1".into()),
+            status: Some("queued".into()),
+            url: None,
+        };
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("v1"));
+        assert!(json.contains("queued"));
     }
 }

@@ -140,6 +140,34 @@ pub struct TranscriptionResult {
     pub metadata: Option<serde_json::Value>,
 }
 
+/// 图像生成结果（文生图 / 图生图）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageResult {
+    /// 生成的图片 URL（上游返回的 https 链接）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// base64 编码的图片数据（response_format=b64_json 时上游返回）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub b64_json: Option<String>,
+    /// 上游任务 ID（部分上游异步返回）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<String>,
+}
+
+/// 视频生成结果（文生视频，异步任务）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VideoResult {
+    /// 视频任务 ID（提交时返回，用于轮询）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video_id: Option<String>,
+    /// 任务状态：queued / running / succeeded / failed
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// 生成完成后的视频 URL
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TranscriptionSegment {
     pub id: i32,

@@ -67,6 +67,14 @@ enum Commands {
         #[arg(short, long)]
         language: Option<String>,
     },
+    Image {
+        #[command(subcommand)]
+        action: ImageAction,
+    },
+    Video {
+        #[command(subcommand)]
+        action: VideoAction,
+    },
     Serve {
         #[arg(short, long, default_value = "8080")]
         port: u16,
@@ -97,6 +105,51 @@ enum DaemonAction {
     },
     Status,
     Stop,
+    /// 安装开机自启：在启动文件夹放一个 bat（daemon 常驻，不用每次手动起）
+    Install {
+        /// aibridge.exe 的绝对路径
+        #[arg(long)]
+        exe: PathBuf,
+    },
+    /// 移除开机自启
+    Uninstall,
+}
+
+#[derive(Subcommand)]
+enum ImageAction {
+    /// 文生图 / 图生图（同步返回 URL，--save 下载到本地）
+    Generate {
+        #[arg(short, long)]
+        model: String,
+        prompt: String,
+        #[arg(long)]
+        size: Option<String>,
+        /// 保存路径（默认当前目录，文件名取 URL 末段）
+        #[arg(long)]
+        save: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum VideoAction {
+    /// 文生视频（异步：提交 → 轮询 → --save 下载）
+    Generate {
+        #[arg(short, long)]
+        model: String,
+        prompt: String,
+        /// 生成模式（agnes: text=文生视频）
+        #[arg(long)]
+        mode: Option<String>,
+        /// 保存路径（默认当前目录，文件名取 URL 末段）
+        #[arg(long)]
+        save: Option<PathBuf>,
+        /// 轮询间隔秒数
+        #[arg(long, default_value = "5")]
+        interval: u64,
+        /// 最长等待分钟数
+        #[arg(long, default_value = "10")]
+        timeout: u64,
+    },
 }
 
 #[derive(Subcommand)]
@@ -134,6 +187,42 @@ fn find_daemon_port() -> Option<u16> {
         .trim()
         .parse()
         .ok()
+}
+
+/// Windows 启动文件夹（开机自启位）
+fn startup_dir() -> PathBuf {
+    let appdata = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
+    PathBuf::from(appdata).join("Microsoft\\Windows\\Start Menu\\Programs\\Startup")
+}
+
+/// 安装开机自启：启动文件夹放一个 bat，daemon 常驻
+fn install_autostart(exe: &PathBuf) {
+    let dir = startup_dir();
+    std::fs::create_dir_all(&dir).ok();
+    let bat = dir.join("aibridge-daemon.bat");
+    let content = format!("@echo off\nstart \"\" \"{}\" daemon start\n", exe.display());
+    std::fs::write(&bat, content).expect("write autostart bat");
+    println!("installed: {}", bat.display());
+    println!("daemon 将在开机时自动启动（无需每次手动起）");
+}
+
+fn uninstall_autostart() {
+    let bat = startup_dir().join("aibridge-daemon.bat");
+    if bat.exists() {
+        std::fs::remove_file(&bat).ok();
+        println!("removed: {}", bat.display());
+    } else {
+        println!("not installed");
+    }
+}
+
+/// 下载 URL 到本地文件
+async fn download_to(url: &str, path: &PathBuf) -> anyhow::Result<()> {
+    let client = reqwest::Client::new();
+    let resp = client.get(url).send().await?;
+    let bytes = resp.bytes().await?;
+    std::fs::write(path, &bytes)?;
+    Ok(())
 }
 
 /// CLI 默认走 daemon：key 在 keys.json 里，代码/agent 不需要碰 key。
@@ -614,6 +703,96 @@ async fn main() -> anyhow::Result<()> {
                 }
                 None => println!("Daemon not running"),
             },
+            DaemonAction::Install { exe } => {
+                install_autostart(&exe);
+            }
+            DaemonAction::Uninstall => {
+                uninstall_autostart();
+            }
+        },
+
+        Commands::Image { action } => match action {
+            ImageAction::Generate {
+                model,
+                prompt,
+                size,
+                save,
+            } => {
+                let client = build_client(false);
+                if let Err(msg) = check_daemon(&client).await {
+                    eprintln!("{}", msg);
+                    std::process::exit(1);
+                }
+                let result = client
+                    .images_generations_create(&model, &prompt, size.as_deref(), None, None)
+                    .await?;
+                match (&result.url, &result.b64_json, save) {
+                    (Some(url), _, Some(path)) => {
+                        download_to(url, &path).await?;
+                        println!("saved: {}", path.display());
+                    }
+                    (Some(url), _, None) => println!("{}", url),
+                    (_, Some(b64), Some(path)) => {
+                        use base64::Engine;
+                        let bytes = base64::engine::general_purpose::STANDARD.decode(b64)?;
+                        std::fs::write(&path, &bytes)?;
+                        println!("saved: {}", path.display());
+                    }
+                    (_, Some(_), None) => println!("<b64 data>"),
+                    _ => eprintln!("no url and no b64 in response"),
+                }
+            }
+        },
+
+        Commands::Video { action } => match action {
+            VideoAction::Generate {
+                model,
+                prompt,
+                mode,
+                save,
+                interval,
+                timeout,
+            } => {
+                let client = build_client(false);
+                if let Err(msg) = check_daemon(&client).await {
+                    eprintln!("{}", msg);
+                    std::process::exit(1);
+                }
+                let result = client
+                    .videos_create(&model, &prompt, mode.as_deref(), None, None, None)
+                    .await?;
+                let video_id = result
+                    .video_id
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("video submit returned no video id"))?;
+
+                let deadline =
+                    std::time::Instant::now() + std::time::Duration::from_secs(timeout * 60);
+                loop {
+                    let poll = client.videos_get(&video_id, None).await?;
+                    let st = poll.status.clone().unwrap_or_default();
+                    if st == "succeeded" {
+                        if let Some(url) = poll.url {
+                            if let Some(path) = save {
+                                download_to(&url, &path).await?;
+                                println!("saved: {}", path.display());
+                            } else {
+                                println!("{}", url);
+                            }
+                            break;
+                        }
+                        // succeeded 但无 url：继续等一回合兑底
+                    } else if st == "failed" {
+                        eprintln!("video generation failed");
+                        std::process::exit(1);
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        eprintln!("timeout waiting for video (video_id: {})", video_id);
+                        std::process::exit(1);
+                    }
+                    tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
+                }
+            }
         },
 
         Commands::Key { action } => match action {

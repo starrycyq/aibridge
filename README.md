@@ -58,6 +58,31 @@ curl http://127.0.0.1:18923/v1/chat/completions \
 
 裸模型名会自动用第一个配了 key 的 provider；`provider:*` 会展开为该 provider 的默认模型。
 
+### 图像生成
+
+```powershell
+aibridge image generate -m agnes:agnes-image-2.1-flash "一只红色苹果放在白色背景上" --save apple.png
+```
+
+同步返回，`--save` 直接下载到本地；不带 `--save` 打印 URL。
+
+### 视频生成
+
+```powershell
+aibridge video generate -m agnes:agnes-video-2.5-flash "一只猫向镜头挥手" --save cat.mp4
+```
+
+异步：提交 → 轮询（默认 5 秒间隔、10 分钟超时）→ 完成后 `--save` 下载。
+
+### daemon 常驻（开机自启）
+
+```powershell
+aibridge daemon install --exe "C:\path\to\aibridge.exe"   # 安装开机自启
+aibridge daemon uninstall                                 # 移除
+```
+
+装一次，daemon 开机自动起，调用方永远不用手动起。
+
 ## 命令一览
 
 | 命令 | 说明 |
@@ -66,8 +91,11 @@ curl http://127.0.0.1:18923/v1/chat/completions \
 | `aibridge stream` | 流式输出 |
 | `aibridge run` | agent 循环（max_turns + 上下文自动压缩） |
 | `aibridge ctx` | 给调用方一行交付全部上下文 |
+| `aibridge image generate` | 图像生成（文生图/图生图，`--save` 下载） |
+| `aibridge video generate` | 视频生成（文生视频，提交→轮询→`--save` 下载） |
 | `aibridge transcribe` | 语音转写（Deepgram） |
 | `aibridge daemon start/status/stop` | 守护进程 |
+| `aibridge daemon install/uninstall` | 开机自启（daemon 常驻） |
 | `aibridge key set/list` | key 管理（脱敏显示） |
 | `aibridge providers` | 支持的 30+ provider 清单 |
 
