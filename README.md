@@ -68,10 +68,11 @@ aibridge key set modelscope ms-xxxx
 
 aibridge chat -m agnes:agnes-2.5-flash "你好"          # 走 agnes
 aibridge chat -m modelscope:XingChen-AGI/Xing4.0-29B-A4B "你好"   # 走魔搭
-aibridge image generate -m modelscope:Qwen/Qwen-Image-Edit "一只红苹果" --save apple.png
+aibridge chat -m tongyi:glm-5.4 "你好"                            # 走百炼
+aibridge image generate -m tongyi:qwen-image-2.1-pro "一只红苹果" --save apple.png  # 百炼生图
 ```
 
-注意：魔搭（ModelScope）的文本模型是**特定列表**（如 `XingChen-AGI/Xing4.0-29B-A4B`、`Shanghai_AI_Laboratory/Intern-S2-Preview` 实测可用，其他模型名会报 "no provider supported"）；生图走异步任务，免费额度排队较慢（单次约 5-10 分钟）。
+注意：魔搭（ModelScope）的文本模型是**特定列表**（如 `XingChen-AGI/Xing4.0-29B-A4B`、`Shanghai_AI_Laboratory/Intern-S2-Preview` 实测可用，其他模型名会报 "no provider supported"）；生图走异步任务，免费额度排队较慢（单次约 5-10 分钟）。百炼生图（qwen-image）走同步端点，秒级到分钟级。
 
 ### 图像生成
 
