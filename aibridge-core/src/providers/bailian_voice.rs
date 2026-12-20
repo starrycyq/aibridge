@@ -285,20 +285,28 @@ impl TTSProvider for BailianVoiceProvider {
 
         let task_id = uuid::Uuid::new_v4().to_string();
 
-        // 发送 run-task
+        // 发送 run-task（Sambert 协议：streaming=out，参数在 parameters）
         let run_task = serde_json::json!({
             "header": {
                 "action": "run-task",
                 "task_id": task_id,
-                "streaming": "duplex"
+                "streaming": "out"
             },
             "payload": {
                 "model": model,
+                "task_group": "audio",
+                "task": "tts",
+                "function": "SpeechSynthesizer",
                 "input": {
-                    "text": text,
-                    "voice": voice.unwrap_or("longanhuan_v3.1"),
-                    "format": format.unwrap_or("wav"),
-                    "sample_rate": 24000
+                    "text": text
+                },
+                "parameters": {
+                    "text_type": "PlainText",
+                    "format": format.unwrap_or("mp3"),
+                    "sample_rate": 24000,
+                    "volume": 50,
+                    "rate": 1.0,
+                    "pitch": 1.0
                 }
             }
         });
@@ -313,9 +321,9 @@ impl TTSProvider for BailianVoiceProvider {
                 message: format!("ws send run-task: {}", e),
             })?;
 
-        // 收集音频帧（二进制帧 + 文本中的 base64）
+        // 收集音频帧（二进制帧），收到 task-finished 事件后退出
         let mut audio_data: Vec<u8> = Vec::new();
-        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        let deadline = std::time::Instant::now() + Duration::from_secs(120);
 
         loop {
             if std::time::Instant::now() >= deadline {
@@ -341,47 +349,18 @@ impl TTSProvider for BailianVoiceProvider {
                     audio_data.extend_from_slice(&data);
                 }
                 Message::Text(text) => {
-                    // 检查是否是 task-finished
-                    if text.contains("task-finished") || text.contains("\"finished\":true") {
-                        // 收到 finished 再等一回合收残余音频
-                        continue;
-                    }
-                    // 检查文本中是否带 base64 音频（部分实现用 JSON 传音频）
+                    // 检查 header.event == task-finished
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-                        if let Some(audio) = v["payload"]["audio"]["data"].as_str() {
-                            use base64::Engine;
-                            if let Ok(bytes) =
-                                base64::engine::general_purpose::STANDARD.decode(audio)
-                            {
-                                audio_data.extend_from_slice(&bytes);
-                            }
+                        let event = v["header"]["event"].as_str().unwrap_or("");
+                        if event == "task-finished" || event == "task-failed" {
+                            break;
                         }
                     }
                 }
                 Message::Close(_) => break,
                 _ => {}
             }
-
-            // task-finished 后给 3 秒收残余然后退出
-            if audio_data.len() > 0 {
-                // 有音频了，收到 task-finished 后等 3 秒再退出
-            }
         }
-
-        // 发送 finish-task
-        let finish_task = serde_json::json!({
-            "header": {
-                "action": "finish-task",
-                "task_id": task_id,
-                "streaming": "duplex"
-            }
-        });
-
-        let _ = write
-            .send(tokio_tungstenite::tungstenite::Message::Text(
-                finish_task.to_string(),
-            ))
-            .await;
 
         if audio_data.is_empty() {
             return Err(AiError::ProviderError {
