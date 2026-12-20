@@ -246,6 +246,8 @@ impl TTSProvider for BailianVoiceProvider {
     ) -> Result<TTSResult> {
         use futures_util::{SinkExt, StreamExt};
         use tokio_tungstenite::connect_async;
+        use tungstenite::client::IntoClientRequest;
+        use tungstenite::http;
 
         let host = self
             .base_url
@@ -253,10 +255,25 @@ impl TTSProvider for BailianVoiceProvider {
             .unwrap_or(&self.base_url);
         let ws_url = format!("wss://{}/api-ws/v1/inference", host);
 
-        // 构造 WebSocket URL（带 token）
-        let ws_url_with_auth = format!("{}?token={}", ws_url, self.api_key);
+        // 用 Authorization header 认证（不是 URL 参数）
+        let mut request =
+            ws_url
+                .parse::<http::Request<http::Body>>()
+                .map_err(|e| AiError::ProviderError {
+                    provider: "tongyi".into(),
+                    message: format!("ws url parse: {}", e),
+                })?;
+        request.headers_mut().insert(
+            "Authorization",
+            http::HeaderValue::from_str(&format!("Bearer {}", self.api_key)).map_err(|e| {
+                AiError::ProviderError {
+                    provider: "tongyi".into(),
+                    message: format!("auth header: {}", e),
+                }
+            })?,
+        );
 
-        let (ws_stream, _) = connect_async(ws_url_with_auth.as_str())
+        let (ws_stream, _) = connect_async(request)
             .await
             .map_err(|e| AiError::ProviderError {
                 provider: "tongyi".into(),
