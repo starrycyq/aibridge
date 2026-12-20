@@ -139,4 +139,9 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 - **文本**：`ark.cn-beijing.volces.com/api/v3` OpenAI 兼容。模型列表 47 个，实测四个目标模型全通：`deepseek-v4-1-flash-261214`、`deepseek-v4-1-flash-economy-261214`、`deepseek-v4-pro-ga-260813`、`glm-5-3-flash-260828`；默认模型校准为 `deepseek-v4-1-flash-261214`
 - **教训**：用户给的模型名是控制台显示名（DeepSeek-V4.1-Flash），API 实际 ID 是 `deepseek-v4-1-flash-261214`——必须拉 `/v1/models` 列表拿真实 ID
 
+## 十四、2026-12-20：接入讯飞星火 xfyun（第七家 provider）+ 智谱 GLM 校准
+
+- **智谱 GLM**：用户提供 key，实测 `glm-4.7-flash` chat 通过；默认模型从 glm-4-flash 校准为 glm-4.7-flash
+- **讯飞星火**：用户先给 WebSocket 类型 key（Key+Secret），HMAC 签名试了 8 种变体均 401；后给 MaaS 平台 key（`ak-` 前缀），`maas-api.cn-huabei-1.xf-yun.com/v2/chat/completions` Bearer 认证实测通过——key 类型决定认证方式（WebSocket 用 HMAC 签名，MaaS 用 Bearer）；注册表补 xfyun 条目（base_url + 环境变量名 + OPENAI_COMPAT_PROVIDERS），CLI 实测 `xfyun:spark-x2.6-4b` 返回「2」
+
 > AI生成
