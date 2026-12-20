@@ -41,7 +41,7 @@ pub fn default_model(provider: &str) -> &'static str {
         "agnes" => "agnes-2.5-flash",
         "groq" => "llama-3.3-70b-versatile",
         "modelscope" => "XingChen-AGI/Xing4.0-29B-A4B",
-        "volc" => "doubao-pro-32k",
+        "volc" => "deepseek-v4-1-flash-261214",
         "hunyuan" => "hunyuan-turbos-latest",
         "teleai" => "xing4.1-preview",
         _ => "default",

@@ -129,7 +129,14 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 用户提供天翼 key。探测结论：
 
 - **文本**：`api-maas.teleai.com.cn/v1` OpenAI 兼容。模型列表含 `xing4.1-preview`（星辰语义大模型，中电信人工智能科技有限公司）、`xing4.0-29b-a4b`、`xing4.0-29b-intent`（文本）；`xing-vl2.0`（视觉，走 chat/completions 带图片）；`Xing-Video2.1`（视频，协议 `video_synthesis`）。实测 `xing4.1-preview` 文本 chat + `xing-vl2.0` 视觉均通过；默认模型校准为 `xing4.1-preview`
-- **视频**：`Xing-Video2.1` 端点所有路径变体均 404（内部路由 `/aipaas/lm/api/plan/v1/...` 不可公开探测），暂不接入——保留注册表，待端点公开后补
+- **视频**：`Xing-Video2.1` 端点文档找到——`POST /v1/services/aigc/video-generation/video-synthesis`（异步任务 + 轮询 `/v1/tasks/{id}`），已接入 `TeleaiVideoProvider`；视频 URL 需拼接 `https://api-maas.teleai.com.cn/aipaas-file/lm` 前缀下载
 - **百炼语音**（同批完成）：ASR `paraformer-v2` 异步 HTTP 任务流实测通过（正确转写示例音频）；TTS `sambert` WebSocket 协议按官方文档实现（task_group/task/function、streaming=out、参数在 parameters），协议正确（task-started 事件收到）但免费额度耗尽（AllocationQuota.FreeTierOnly）
+
+## 十三、2026-12-20：接入火山引擎 volc（第五家 provider）
+
+用户提供火山引擎 key + 模型清单（DeepSeek-V4.1-Flash、DeepSeek-V4.1-Flash经济版、DeepSeek-V4-Pro正式版、GLM-5.3-Flash）。
+
+- **文本**：`ark.cn-beijing.volces.com/api/v3` OpenAI 兼容。模型列表 47 个，实测四个目标模型全通：`deepseek-v4-1-flash-261214`、`deepseek-v4-1-flash-economy-261214`、`deepseek-v4-pro-ga-260813`、`glm-5-3-flash-260828`；默认模型校准为 `deepseek-v4-1-flash-261214`
+- **教训**：用户给的模型名是控制台显示名（DeepSeek-V4.1-Flash），API 实际 ID 是 `deepseek-v4-1-flash-261214`——必须拉 `/v1/models` 列表拿真实 ID
 
 > AI生成
