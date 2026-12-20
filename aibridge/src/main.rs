@@ -583,7 +583,11 @@ async fn main() -> anyhow::Result<()> {
                     println!("saved: {} ({} bytes)", path.display(), data.len());
                 } else {
                     // 保存到当前目录
-                    let filename = format!("{}.{}", "output", format.unwrap_or("wav"));
+                    let filename = format!(
+                        "{}.{}",
+                        "output",
+                        format.unwrap_or_else(|| "wav".to_string())
+                    );
                     std::fs::write(&filename, data)?;
                     println!("saved: {} ({} bytes)", filename, data.len());
                 }
