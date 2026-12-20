@@ -101,4 +101,13 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 - **CI 迭代修掉的问题**：trait 导入缺失 ×2、as_object() Option/Result 混淆、测试 config move、video 默认 mode、--size 参数缺失——全部是实测/CI 暴露后修的，没有一次裸推
 - **实测结果**：图像生成完整通过（真 key → 真 PNG 968KB 下载到本地）；视频链路全通（提交→错误干净回传），但 agnes 账号视频额度耗尽（$0 剩余）+ 2.5-flash 队列满——账户级限制，代码侧无问题；daemon install 验证通过
 
+## 九、2026-12-20：接入魔搭 ModelScope（第二家 provider）
+
+用户提供两个 `ms-` key（魔搭）。探测结论与接入：
+
+- **文本**：`api-inference.modelscope.cn/v1` OpenAI 兼容。但**模型是特定列表**——大部分模型报 "no provider supported"，实测可用的如 `XingChen-AGI/Xing4.0-29B-A4B`（星辰语义大模型，中电信人工智能科技有限公司）、`Shanghai_AI_Laboratory/Intern-S2-Preview`。注册为 OpenAI 兼容 provider，默认模型用实测可用的那个
+- **生图**：`/v1/images/generations` 提交返回 task_id，异步任务轮询 `/v1/tasks/{id}`（头 `X-ModelScope-Task-Type: image_generation`）；最终 `output_images` 在**顶层**（不是 outputs 内层——文档示例与实测不一致，按实测来）；免费额度排队慢，单次 5-10 分钟，轮询超时 600s + SUCCEED 后重试兜底（状态翻转与图片字段间有极短竞态）
+- **多 provider 共存**：key 配几家走几家，调用时 `-m <provider>:<model>` 指定；ctx 输出脱敏清单
+- **CI 迭代修掉的问题**：output_images 解析位置（顶层 vs outputs）、轮询超时太短（180→600s）、SUCCEED 竞态重试——都是实测暴露的
+
 > AI生成
