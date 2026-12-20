@@ -11,7 +11,7 @@ use crate::provider::{ImageProvider, ProviderConfig};
 /// ModelScope（魔搭）图像生成：POST /v1/images/generations（提交即返回 task_id）
 /// 轮询 GET /v1/tasks/{task_id}（X-ModelScope-Task-Type: image_generation）直到 SUCCEED
 /// 最终 output_images[0] 为图片 URL（顶层或 outputs 内层均兼容）
-/// 实测：任务耗时可达数分钟，轮询超时 300s
+/// 实测：免费额度排队慢，任务耗时可达 10 分钟，轮询超时 600s
 pub struct ModelScopeImageProvider {
     api_key: String,
     base_url: String,
@@ -171,7 +171,7 @@ impl ImageProvider for ModelScopeImageProvider {
         })?;
 
         let done = self
-            .poll_until_done(&task_id, Duration::from_secs(180))
+            .poll_until_done(&task_id, Duration::from_secs(600))
             .await?;
         let url = done
             .outputs
