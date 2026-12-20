@@ -102,7 +102,6 @@ fn build_router(state: AppState) -> Router {
             "/sessions/:id",
             get(handle_get_session).delete(handle_delete_session),
         )
-        .route("/agent", post(handle_agent))
         .route("/capture", get(handle_capture))
         .route("/stop", post(handle_stop))
         // P2 新增：用量统计 / 审计日志 / fallback 配置
@@ -750,94 +749,6 @@ async fn handle_streaming_chat(
         .insert("connection", "keep-alive".parse().unwrap());
 
     Ok(resp)
-}
-
-#[derive(Deserialize)]
-struct AgentRequest {
-    task: String,
-    #[serde(default = "default_provider")]
-    provider: String,
-    model: Option<String>,
-    #[serde(default = "default_max_rounds")]
-    max_rounds: i32,
-    session: Option<String>,
-}
-
-fn default_provider() -> String {
-    "deepseek".into()
-}
-
-fn default_max_rounds() -> i32 {
-    5
-}
-
-async fn handle_agent(
-    State(state): State<AppState>,
-    Json(req): Json<AgentRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    if req.task.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "task required".into()));
-    }
-
-    let session_id = req.session.unwrap_or_else(|| "default".into());
-    let config = {
-        let ks = state.key_store.lock().await;
-        get_config_for(&req.provider, &ks)
-    };
-
-    let agent_model = match req.model {
-        Some(m) if !m.is_empty() => format!("{}:{}", req.provider, m),
-        _ => format!("{}:default", req.provider),
-    };
-
-    let agent =
-        aibridge_core::agents::Agent::new("agent", &agent_model, "You are a helpful AI assistant.");
-    let mut client = Client::with_configs({
-        let mut map = HashMap::new();
-        map.insert(req.provider.clone(), config);
-        map
-    });
-
-    let result = aibridge_core::agents::Runner::run(
-        agent,
-        &req.task,
-        Some(&mut client),
-        Some(req.max_rounds),
-        None,
-        None,
-        None,
-        None,
-        Some(&session_id),
-    )
-    .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-
-    {
-        let mut sess = state.sessions.lock().await;
-        sess.push(
-            &session_id,
-            "user",
-            &req.task,
-            Some(&req.provider),
-            Some(&agent_model),
-        );
-        if let Some(ref output) = result.final_output {
-            sess.push(
-                &session_id,
-                "assistant",
-                output,
-                Some(&req.provider),
-                Some(&agent_model),
-            );
-        }
-    }
-
-    Ok(Json(json!({
-        "ok": true,
-        "content": result.final_output,
-        "session": session_id,
-        "tool_events": result.tool_events.len(),
-    })))
 }
 
 #[derive(Deserialize)]

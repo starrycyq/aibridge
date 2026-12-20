@@ -104,7 +104,6 @@ aibridge daemon uninstall                                 # 移除
 |---|---|
 | `aibridge chat` | 对话（默认走 daemon，`--direct` 直连，`--json` 输出原始响应） |
 | `aibridge stream` | 流式输出 |
-| `aibridge run` | agent 循环（max_turns + 上下文自动压缩） |
 | `aibridge ctx` | 给调用方一行交付全部上下文 |
 | `aibridge image generate` | 图像生成（文生图/图生图，`--save` 下载） |
 | `aibridge video generate` | 视频生成（文生视频，提交→轮询→`--save` 下载） |
@@ -120,7 +119,7 @@ Rust workspace，四个 crate：
 
 | crate | 职责 |
 |---|---|
-| `aibridge-core` | 核心库：Client、30+ provider（含 anthropic/gemini/cohere/mistral/aws-bedrock/deepgram 原生协议）、agent 循环、工具注册与策略、tracing、C FFI |
+| `aibridge-core` | 核心库：Client、30+ provider（含 anthropic/gemini/cohere/mistral/aws-bedrock/deepgram 原生协议）、图像/视频 provider、tracing、C FFI |
 | `aibridge` | CLI |
 | `aibridged` | 守护进程：HTTP API、key_store、session、audit、usage、fallback |
 | `aibridge-ui` | Tauri + Svelte 桌面端（聊天 / 密钥 / 模型 / 审计 / 用量） |

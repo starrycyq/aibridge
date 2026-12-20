@@ -45,20 +45,6 @@ enum Commands {
         direct: bool,
     },
     Providers,
-    Run {
-        #[arg(short, long)]
-        name: String,
-        #[arg(short, long)]
-        model: String,
-        #[arg(short, long)]
-        instructions: String,
-        input: String,
-        #[arg(short = 't', long, default_value = "5")]
-        max_turns: i32,
-        /// 跳过 daemon，直连 provider
-        #[arg(long)]
-        direct: bool,
-    },
     Transcribe {
         #[arg(short, long)]
         model: String,
@@ -515,42 +501,6 @@ async fn main() -> anyhow::Result<()> {
                     env_var
                 };
                 println!("{:<20} {:<30} {}", key, env_display, provider_type);
-            }
-        }
-
-        Commands::Run {
-            name,
-            model,
-            instructions,
-            input,
-            max_turns,
-            direct,
-        } => {
-            let agent = aibridge_core::agents::Agent::new(&name, &model, &instructions);
-            let mut client = build_client(direct);
-            if !direct {
-                if let Err(msg) = check_daemon(&client).await {
-                    eprintln!("{}", msg);
-                    std::process::exit(1);
-                }
-            }
-            let result = aibridge_core::agents::Runner::run(
-                agent,
-                &input,
-                Some(&mut client),
-                Some(max_turns),
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .await?;
-            if let Some(output) = result.final_output {
-                println!("{}", output);
-            }
-            if !result.tool_events.is_empty() {
-                eprintln!("\n--- Tool events: {} ---", result.tool_events.len());
             }
         }
 
