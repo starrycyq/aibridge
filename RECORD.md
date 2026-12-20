@@ -144,4 +144,8 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 - **智谱 GLM**：用户提供 key，实测 `glm-4.7-flash` chat 通过；默认模型从 glm-4-flash 校准为 glm-4.7-flash
 - **讯飞星火**：用户先给 WebSocket 类型 key（Key+Secret），HMAC 签名试了 8 种变体均 401；后给 MaaS 平台 key（`ak-` 前缀），`maas-api.cn-huabei-1.xf-yun.com/v2/chat/completions` Bearer 认证实测通过——key 类型决定认证方式（WebSocket 用 HMAC 签名，MaaS 用 Bearer）；注册表补 xfyun 条目（base_url + 环境变量名 + OPENAI_COMPAT_PROVIDERS），CLI 实测 `xfyun:spark-x2.6-4b` 返回「2」
 
+## 十五、2026-12-20：接入腾讯混元 hunyuan（第八家 provider）
+
+用户提供腾讯混元 key + 端点 `tokenhub.tencentmaas.com/v1`（非注册表里的 `api.hunyuan.cloud.tencent.com`）。实测 `hy4-flash` chat 通过；注册表 base_url 校准 + 默认模型校准为 `hy4-flash`；CLI 实测 `hunyuan:hy4-flash` 返回「2」
+
 > AI生成
