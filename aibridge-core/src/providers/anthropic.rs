@@ -81,13 +81,14 @@ pub struct AnthropicProvider {
 
 impl AnthropicProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: "anthropic".into(),
-                env_var: "ANTHROPIC_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: "anthropic".into(),
+            env_var: "ANTHROPIC_API_KEY".into(),
+        })?;
 
-        let base_url = config.base_url.unwrap_or_else(|| "https://api.anthropic.com".into());
+        let base_url = config
+            .base_url
+            .unwrap_or_else(|| "https://api.anthropic.com".into());
 
         Ok(Self {
             http: Client::builder()
@@ -107,14 +108,19 @@ impl AnthropicProvider {
             match msg.role.as_str() {
                 "system" => {
                     system = match system {
-                        Some(s) => Some(format!("{}\n\n{}", s, msg.content.clone().unwrap_or_default())),
+                        Some(s) => Some(format!(
+                            "{}\n\n{}",
+                            s,
+                            msg.content.clone().unwrap_or_default()
+                        )),
                         None => msg.content.clone(),
                     };
                 }
                 "user" => {
                     converted.push(AnthropicMessage {
                         role: "user".into(),
-                        content: serde_json::to_value(&msg.content).unwrap_or(serde_json::Value::Null),
+                        content: serde_json::to_value(&msg.content)
+                            .unwrap_or(serde_json::Value::Null),
                     });
                 }
                 "assistant" => {
@@ -139,7 +145,8 @@ impl AnthropicProvider {
                     } else {
                         converted.push(AnthropicMessage {
                             role: "assistant".into(),
-                            content: serde_json::to_value(&msg.content).unwrap_or(serde_json::Value::Null),
+                            content: serde_json::to_value(&msg.content)
+                                .unwrap_or(serde_json::Value::Null),
                         });
                     }
                 }
@@ -161,13 +168,15 @@ impl AnthropicProvider {
     }
 
     fn convert_tools(tools: &[Tool]) -> Vec<AnthropicTool> {
-        tools.iter().filter(|t| t.tool_type == "function").map(|t| {
-            AnthropicTool {
+        tools
+            .iter()
+            .filter(|t| t.tool_type == "function")
+            .map(|t| AnthropicTool {
                 name: t.function.name.clone(),
                 description: t.function.description.clone(),
                 input_schema: t.function.parameters.clone(),
-            }
-        }).collect()
+            })
+            .collect()
     }
 
     fn normalize_response(resp: AnthropicResponse) -> ChatCompletionResponse {
@@ -188,8 +197,9 @@ impl AnthropicProvider {
                         function: Function {
                             name: block.name.clone().unwrap_or_default(),
                             arguments: serde_json::to_string(
-                                &block.input.clone().unwrap_or(serde_json::json!({}))
-                            ).unwrap_or_default(),
+                                &block.input.clone().unwrap_or(serde_json::json!({})),
+                            )
+                            .unwrap_or_default(),
                         },
                     });
                 }
@@ -213,8 +223,16 @@ impl AnthropicProvider {
                 index: 0,
                 message: ChatMessage {
                     role: "assistant".into(),
-                    content: if text_content.is_empty() { None } else { Some(text_content) },
-                    tool_calls: if tool_calls.is_empty() { None } else { Some(tool_calls) },
+                    content: if text_content.is_empty() {
+                        None
+                    } else {
+                        Some(text_content)
+                    },
+                    tool_calls: if tool_calls.is_empty() {
+                        None
+                    } else {
+                        Some(tool_calls)
+                    },
                     tool_call_id: None,
                     name: None,
                     refusal: None,
@@ -265,7 +283,9 @@ impl Provider for AnthropicProvider {
         };
 
         let url = format!("{}/v1/messages", self.base_url.trim_end_matches('/'));
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("x-api-key", &self.api_key)
             .header("anthropic-version", "2023-06-01")
             .header("Content-Type", "application/json")
@@ -295,7 +315,8 @@ impl Provider for AnthropicProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -322,7 +343,9 @@ impl Provider for AnthropicProvider {
         };
 
         let url = format!("{}/v1/messages", self.base_url.trim_end_matches('/'));
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("x-api-key", &self.api_key)
             .header("anthropic-version", "2023-06-01")
             .header("Content-Type", "application/json")
@@ -343,36 +366,38 @@ impl Provider for AnthropicProvider {
         // 跨包缓冲：TCP 分片可能把一行 SSE 切两半，按包 lines() 会丢整段 JSON。
         let buf = Arc::new(Mutex::new(bytes::BytesMut::new()));
         let parsed = byte_stream
-            .map(move |chunk| {
-                match chunk {
-                    Ok(bytes) => {
-                        let mut chunks = Vec::new();
-                        {
-                            let mut buf = buf.lock().unwrap();
-                            buf.extend_from_slice(&bytes);
-                            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-                                let line: Vec<u8> = buf.split_to(pos).to_vec();
-                                let text = String::from_utf8_lossy(&line);
-                                let text = text.trim();
-                                if let Some(data) = text.strip_prefix("data: ") {
-                                    let data = data.trim();
-                                    if data == "[DONE]" {
-                                        continue;
-                                    }
-                                    if data.starts_with('{') {
-                                        if let Ok(anthropic_event) = serde_json::from_str::<AnthropicStreamEvent>(data) {
-                                            if let Some(chunk) = Self::convert_stream_event(&anthropic_event) {
-                                                chunks.push(Ok(chunk));
-                                            }
+            .map(move |chunk| match chunk {
+                Ok(bytes) => {
+                    let mut chunks = Vec::new();
+                    {
+                        let mut buf = buf.lock().unwrap();
+                        buf.extend_from_slice(&bytes);
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buf.split_to(pos).to_vec();
+                            let text = String::from_utf8_lossy(&line);
+                            let text = text.trim();
+                            if let Some(data) = text.strip_prefix("data: ") {
+                                let data = data.trim();
+                                if data == "[DONE]" {
+                                    continue;
+                                }
+                                if data.starts_with('{') {
+                                    if let Ok(anthropic_event) =
+                                        serde_json::from_str::<AnthropicStreamEvent>(data)
+                                    {
+                                        if let Some(chunk) =
+                                            Self::convert_stream_event(&anthropic_event)
+                                        {
+                                            chunks.push(Ok(chunk));
                                         }
                                     }
                                 }
                             }
                         }
-                        chunks
                     }
-                    Err(e) => vec![Err(AiError::Http(e))],
+                    chunks
                 }
+                Err(e) => vec![Err(AiError::Http(e))],
             })
             .flat_map(stream::iter);
 
@@ -388,7 +413,8 @@ impl Provider for AnthropicProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 }
 
@@ -402,14 +428,14 @@ enum AnthropicStreamEvent {
         content_block: ContentBlock,
     },
     #[serde(rename = "content_block_delta")]
-    ContentBlockDelta {
-        index: i32,
-        delta: ContentDelta,
-    },
+    ContentBlockDelta { index: i32, delta: ContentDelta },
     #[serde(rename = "content_block_stop")]
     ContentBlockStop { index: i32 },
     #[serde(rename = "message_delta")]
-    MessageDelta { delta: MessageDeltaInfo, usage: Option<UsageInfo> },
+    MessageDelta {
+        delta: MessageDeltaInfo,
+        usage: Option<UsageInfo>,
+    },
     #[serde(rename = "message_start")]
     MessageStart { message: serde_json::Value },
     #[serde(rename = "message_stop")]
@@ -467,54 +493,23 @@ impl AnthropicProvider {
                     None
                 }
             }
-            AnthropicStreamEvent::ContentBlockDelta { delta, .. } => {
-                match delta {
-                    ContentDelta::Text { text } => {
-                        Some(ChatCompletionChunk {
-                            id: uuid::Uuid::new_v4().to_string(),
-                            object: "chat.completion.chunk".into(),
-                            created: chrono::Utc::now().timestamp(),
-                            model: String::new(),
-                            choices: vec![StreamChoice {
-                                index: 0,
-                                delta: Delta {
-                                    role: Some("assistant".into()),
-                                    content: Some(text.clone()),
-                                    tool_calls: None,
-                                },
-                                finish_reason: None,
-                            }],
-                        })
-                    }
-                    ContentDelta::InputJson { partial_json } => {
-                        Some(ChatCompletionChunk {
-                            id: uuid::Uuid::new_v4().to_string(),
-                            object: "chat.completion.chunk".into(),
-                            created: chrono::Utc::now().timestamp(),
-                            model: String::new(),
-                            choices: vec![StreamChoice {
-                                index: 0,
-                                delta: Delta {
-                                    role: None,
-                                    content: None,
-                                    tool_calls: Some(vec![ToolCall {
-                                        id: String::new(),
-                                        call_type: "function".into(),
-                                        function: Function {
-                                            name: String::new(),
-                                            arguments: partial_json.clone(),
-                                        },
-                                    }]),
-                                },
-                                finish_reason: None,
-                            }],
-                        })
-                    }
-                    _ => None,
-                }
-            }
-            AnthropicStreamEvent::MessageDelta { delta, .. } => {
-                Some(ChatCompletionChunk {
+            AnthropicStreamEvent::ContentBlockDelta { delta, .. } => match delta {
+                ContentDelta::Text { text } => Some(ChatCompletionChunk {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    object: "chat.completion.chunk".into(),
+                    created: chrono::Utc::now().timestamp(),
+                    model: String::new(),
+                    choices: vec![StreamChoice {
+                        index: 0,
+                        delta: Delta {
+                            role: Some("assistant".into()),
+                            content: Some(text.clone()),
+                            tool_calls: None,
+                        },
+                        finish_reason: None,
+                    }],
+                }),
+                ContentDelta::InputJson { partial_json } => Some(ChatCompletionChunk {
                     id: uuid::Uuid::new_v4().to_string(),
                     object: "chat.completion.chunk".into(),
                     created: chrono::Utc::now().timestamp(),
@@ -524,12 +519,35 @@ impl AnthropicProvider {
                         delta: Delta {
                             role: None,
                             content: None,
-                            tool_calls: None,
+                            tool_calls: Some(vec![ToolCall {
+                                id: String::new(),
+                                call_type: "function".into(),
+                                function: Function {
+                                    name: String::new(),
+                                    arguments: partial_json.clone(),
+                                },
+                            }]),
                         },
-                        finish_reason: delta.stop_reason.clone().or(Some("stop".into())),
+                        finish_reason: None,
                     }],
-                })
-            }
+                }),
+                _ => None,
+            },
+            AnthropicStreamEvent::MessageDelta { delta, .. } => Some(ChatCompletionChunk {
+                id: uuid::Uuid::new_v4().to_string(),
+                object: "chat.completion.chunk".into(),
+                created: chrono::Utc::now().timestamp(),
+                model: String::new(),
+                choices: vec![StreamChoice {
+                    index: 0,
+                    delta: Delta {
+                        role: None,
+                        content: None,
+                        tool_calls: None,
+                    },
+                    finish_reason: delta.stop_reason.clone().or(Some("stop".into())),
+                }],
+            }),
             _ => None,
         }
     }

@@ -17,7 +17,9 @@ pub struct InMemoryTraceStore {
 
 impl InMemoryTraceStore {
     pub fn new() -> Self {
-        Self { events: RwLock::new(Vec::new()) }
+        Self {
+            events: RwLock::new(Vec::new()),
+        }
     }
 }
 
@@ -30,7 +32,11 @@ impl TraceStore for InMemoryTraceStore {
 
     async fn query(&self, trace_id: &str) -> Result<Vec<TraceEvent>> {
         let events = self.events.read().await;
-        Ok(events.iter().filter(|e| e.trace_id == trace_id).cloned().collect())
+        Ok(events
+            .iter()
+            .filter(|e| e.trace_id == trace_id)
+            .cloned()
+            .collect())
     }
 
     async fn list_traces(&self) -> Result<Vec<String>> {
@@ -48,7 +54,9 @@ pub struct JsonlTraceStore {
 
 impl JsonlTraceStore {
     pub fn new(path: &str) -> Self {
-        Self { path: std::path::PathBuf::from(path) }
+        Self {
+            path: std::path::PathBuf::from(path),
+        }
     }
 }
 
@@ -62,12 +70,14 @@ impl TraceStore for JsonlTraceStore {
             .open(&self.path)
             .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))?;
-        tokio::io::AsyncWriteExt::write_all(&mut file, format!("{}\n", line).as_bytes()).await
+        tokio::io::AsyncWriteExt::write_all(&mut file, format!("{}\n", line).as_bytes())
+            .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))
     }
 
     async fn query(&self, trace_id: &str) -> Result<Vec<TraceEvent>> {
-        let content = tokio::fs::read_to_string(&self.path).await
+        let content = tokio::fs::read_to_string(&self.path)
+            .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))?;
         let mut events = Vec::new();
         for line in content.lines() {
@@ -81,9 +91,11 @@ impl TraceStore for JsonlTraceStore {
     }
 
     async fn list_traces(&self) -> Result<Vec<String>> {
-        let content = tokio::fs::read_to_string(&self.path).await
+        let content = tokio::fs::read_to_string(&self.path)
+            .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))?;
-        let mut ids: Vec<String> = content.lines()
+        let mut ids: Vec<String> = content
+            .lines()
             .filter_map(|line| serde_json::from_str::<TraceEvent>(line).ok())
             .map(|e| e.trace_id)
             .collect();

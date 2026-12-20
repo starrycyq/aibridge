@@ -16,9 +16,7 @@ pub enum ClientMode {
     /// 直连 provider（默认）：SDK 自己调用 LLM API
     Direct,
     /// 走 daemon：所有请求转发到本地 aibridged HTTP 服务
-    Daemon {
-        base_url: String,
-    },
+    Daemon { base_url: String },
 }
 
 impl Default for ClientMode {
@@ -47,7 +45,10 @@ impl DaemonEndpoint {
                 } else {
                     format!("http://127.0.0.1:{}", val)
                 };
-                return Some(Self { base_url, source: "AIBRIDGE_DAEMON env" });
+                return Some(Self {
+                    base_url,
+                    source: "AIBRIDGE_DAEMON env",
+                });
             }
         }
 
@@ -116,7 +117,9 @@ impl ClientBuilder {
     pub fn auto_daemon(mut self) -> Self {
         match DaemonEndpoint::discover() {
             Some(ep) => {
-                self.mode = ClientMode::Daemon { base_url: ep.base_url };
+                self.mode = ClientMode::Daemon {
+                    base_url: ep.base_url,
+                };
             }
             None => {
                 self.mode = ClientMode::Direct;
@@ -127,22 +130,34 @@ impl ClientBuilder {
 
     /// 显式指定 daemon 地址
     pub fn daemon_url(mut self, url: impl Into<String>) -> Self {
-        self.mode = ClientMode::Daemon { base_url: url.into() };
+        self.mode = ClientMode::Daemon {
+            base_url: url.into(),
+        };
         self
     }
 
     /// 配置某个 provider 的 API key（直连模式生效）
     pub fn provider_key(mut self, provider: impl Into<String>, api_key: impl Into<String>) -> Self {
         let key = provider.into();
-        let cfg = self.provider_configs.entry(key).or_insert_with(ProviderConfig::default);
+        let cfg = self
+            .provider_configs
+            .entry(key)
+            .or_insert_with(ProviderConfig::default);
         cfg.api_key = Some(api_key.into());
         self
     }
 
     /// 配置某个 provider 的 base_url（直连模式生效）
-    pub fn provider_base_url(mut self, provider: impl Into<String>, base_url: impl Into<String>) -> Self {
+    pub fn provider_base_url(
+        mut self,
+        provider: impl Into<String>,
+        base_url: impl Into<String>,
+    ) -> Self {
         let key = provider.into();
-        let cfg = self.provider_configs.entry(key).or_insert_with(ProviderConfig::default);
+        let cfg = self
+            .provider_configs
+            .entry(key)
+            .or_insert_with(ProviderConfig::default);
         cfg.base_url = Some(base_url.into());
         self
     }
@@ -226,24 +241,32 @@ impl Client {
     pub fn parse_model(model: &str) -> Result<(String, String)> {
         let parts: Vec<&str> = model.splitn(2, ':').collect();
         if parts.len() != 2 || parts[0].is_empty() || parts[1].is_empty() {
-            return Err(AiError::InvalidModelFormat { model: model.into() });
+            return Err(AiError::InvalidModelFormat {
+                model: model.into(),
+            });
         }
         Ok((parts[0].to_string(), parts[1].to_string()))
     }
 
     pub async fn get_provider(&self, provider_key: &str) -> Result<Box<dyn Provider>> {
-        let config = self.provider_configs.get(provider_key)
+        let config = self
+            .provider_configs
+            .get(provider_key)
             .cloned()
             .unwrap_or_default();
         ProviderFactory::create_provider(provider_key, config)
     }
 
     async fn get_audio_provider(&self, provider_key: &str) -> Result<Box<dyn AudioProvider>> {
-        let config = self.provider_configs.get(provider_key)
+        let config = self
+            .provider_configs
+            .get(provider_key)
             .cloned()
             .unwrap_or_default();
         if provider_key == "deepgram" {
-            Ok(Box::new(crate::providers::deepgram::DeepgramProvider::new(config)?))
+            Ok(Box::new(crate::providers::deepgram::DeepgramProvider::new(
+                config,
+            )?))
         } else {
             Err(AiError::ProviderNotFound {
                 provider: provider_key.into(),
@@ -276,13 +299,29 @@ impl Client {
                 let (provider_key, model_name) = Self::parse_model(model)?;
                 let provider = self.get_provider(&provider_key).await?;
                 let tools = tools.unwrap_or_default();
-                provider.chat_completions_create(
-                    &model_name, &messages, &tools,
-                    temperature, max_tokens, extra,
-                ).await
+                provider
+                    .chat_completions_create(
+                        &model_name,
+                        &messages,
+                        &tools,
+                        temperature,
+                        max_tokens,
+                        extra,
+                    )
+                    .await
             }
             ClientMode::Daemon { base_url } => {
-                self.daemon_chat(base_url, model, messages, tools, temperature, max_tokens, extra, false).await
+                self.daemon_chat(
+                    base_url,
+                    model,
+                    messages,
+                    tools,
+                    temperature,
+                    max_tokens,
+                    extra,
+                    false,
+                )
+                .await
             }
         }
     }
@@ -297,7 +336,8 @@ impl Client {
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
         // agent 模式目前只在直连下有差异；daemon 模式下与普通 chat 等价
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     // ==================== 流式 chat ====================
@@ -316,13 +356,28 @@ impl Client {
                 let (provider_key, model_name) = Self::parse_model(model)?;
                 let provider = self.get_provider(&provider_key).await?;
                 let tools = tools.unwrap_or_default();
-                provider.chat_completions_create_stream(
-                    &model_name, &messages, &tools,
-                    temperature, max_tokens, extra,
-                ).await
+                provider
+                    .chat_completions_create_stream(
+                        &model_name,
+                        &messages,
+                        &tools,
+                        temperature,
+                        max_tokens,
+                        extra,
+                    )
+                    .await
             }
             ClientMode::Daemon { base_url } => {
-                self.daemon_chat_stream(base_url, model, messages, tools, temperature, max_tokens, extra).await
+                self.daemon_chat_stream(
+                    base_url,
+                    model,
+                    messages,
+                    tools,
+                    temperature,
+                    max_tokens,
+                    extra,
+                )
+                .await
             }
         }
     }
@@ -336,7 +391,8 @@ impl Client {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     // ==================== audio ====================
@@ -354,10 +410,17 @@ impl Client {
         // audio 走直连（daemon 暂未实现 audio 转发）
         let (provider_key, model_name) = Self::parse_model(model)?;
         let provider = self.get_audio_provider(&provider_key).await?;
-        provider.transcriptions_create(
-            &model_name, audio_data, filename,
-            language, prompt, temperature, extra,
-        ).await
+        provider
+            .transcriptions_create(
+                &model_name,
+                audio_data,
+                filename,
+                language,
+                prompt,
+                temperature,
+                extra,
+            )
+            .await
     }
 
     pub async fn transcriptions_create_stream(
@@ -372,10 +435,17 @@ impl Client {
     ) -> Result<BoxStream<'static, Result<StreamingTranscriptionChunk>>> {
         let (provider_key, model_name) = Self::parse_model(model)?;
         let provider = self.get_audio_provider(&provider_key).await?;
-        provider.transcriptions_create_stream(
-            &model_name, audio_data, filename,
-            language, prompt, temperature, extra,
-        ).await
+        provider
+            .transcriptions_create_stream(
+                &model_name,
+                audio_data,
+                filename,
+                language,
+                prompt,
+                temperature,
+                extra,
+            )
+            .await
     }
 
     pub fn supported_providers() -> Vec<&'static str> {
@@ -405,14 +475,18 @@ impl Client {
             session: None,
             stream: false,
         };
-        let resp = self.http_client
+        let resp = self
+            .http_client
             .post(format!("{}/v1/chat/completions", base_url))
             .json(&req)
             .send()
             .await
             .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
         let status = resp.status();
-        let body = resp.text().await.map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
         if !status.is_success() {
             return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, body)));
         }
@@ -440,7 +514,8 @@ impl Client {
             session: None,
             stream: true,
         };
-        let resp = self.http_client
+        let resp = self
+            .http_client
             .post(format!("{}/v1/chat/completions", base_url))
             .json(&req)
             .send()
@@ -457,31 +532,31 @@ impl Client {
         let byte_stream = resp.bytes_stream();
         let buf = std::sync::Arc::new(std::sync::Mutex::new(bytes::BytesMut::new()));
         let chunk_stream = byte_stream
-            .map(move |chunk_result| {
-                match chunk_result {
-                    Ok(bytes) => {
-                        let mut results: Vec<Result<ChatCompletionChunk>> = Vec::new();
-                        {
-                            let mut buf = buf.lock().unwrap();
-                            buf.extend_from_slice(&bytes);
-                            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-                                let line: Vec<u8> = buf.split_to(pos).to_vec();
-                                let text = String::from_utf8_lossy(&line);
-                                let text = text.trim();
-                                if text.is_empty() || text == "data: [DONE]" {
-                                    continue;
-                                }
-                                if let Some(json_str) = text.strip_prefix("data: ") {
-                                    if let Ok(chunk) = serde_json::from_str::<ChatCompletionChunk>(json_str) {
-                                        results.push(Ok(chunk));
-                                    }
+            .map(move |chunk_result| match chunk_result {
+                Ok(bytes) => {
+                    let mut results: Vec<Result<ChatCompletionChunk>> = Vec::new();
+                    {
+                        let mut buf = buf.lock().unwrap();
+                        buf.extend_from_slice(&bytes);
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buf.split_to(pos).to_vec();
+                            let text = String::from_utf8_lossy(&line);
+                            let text = text.trim();
+                            if text.is_empty() || text == "data: [DONE]" {
+                                continue;
+                            }
+                            if let Some(json_str) = text.strip_prefix("data: ") {
+                                if let Ok(chunk) =
+                                    serde_json::from_str::<ChatCompletionChunk>(json_str)
+                                {
+                                    results.push(Ok(chunk));
                                 }
                             }
                         }
-                        futures::stream::iter(results)
                     }
-                    Err(e) => futures::stream::iter(vec![Err(AiError::DaemonHttp(e.to_string()))]),
+                    futures::stream::iter(results)
                 }
+                Err(e) => futures::stream::iter(vec![Err(AiError::DaemonHttp(e.to_string()))]),
             })
             .flatten();
 
@@ -544,9 +619,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_builder_provider_key() {
-        let client = Client::builder()
-            .provider_key("openai", "sk-test")
-            .build();
+        let client = Client::builder().provider_key("openai", "sk-test").build();
         assert!(matches!(client.mode(), ClientMode::Direct));
         // 配置存进去了（间接验证：能拿到 provider 即可）
         assert!(client.get_provider("openai").await.is_ok());
@@ -593,9 +666,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_get_provider_direct_mode() {
-        let client = Client::builder()
-            .provider_key("openai", "sk-test")
-            .build();
+        let client = Client::builder().provider_key("openai", "sk-test").build();
         let result = client.get_provider("openai").await;
         assert!(result.is_ok());
     }

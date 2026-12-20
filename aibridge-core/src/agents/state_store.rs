@@ -18,7 +18,9 @@ pub struct InMemoryStateStore {
 
 impl InMemoryStateStore {
     pub fn new() -> Self {
-        Self { states: tokio::sync::RwLock::new(HashMap::new()) }
+        Self {
+            states: tokio::sync::RwLock::new(HashMap::new()),
+        }
     }
 }
 
@@ -53,7 +55,9 @@ pub struct FileStateStore {
 
 impl FileStateStore {
     pub fn new(base_path: &str) -> Self {
-        Self { base_path: std::path::PathBuf::from(base_path) }
+        Self {
+            base_path: std::path::PathBuf::from(base_path),
+        }
     }
 }
 
@@ -61,26 +65,34 @@ impl FileStateStore {
 impl StateStore for FileStateStore {
     async fn save(&self, thread_id: &str, agent_name: &str, state: Vec<u8>) -> Result<()> {
         let dir = self.base_path.join(agent_name);
-        tokio::fs::create_dir_all(&dir).await
+        tokio::fs::create_dir_all(&dir)
+            .await
             .map_err(|e| crate::error::AiError::State(e.to_string()))?;
         let path = dir.join(format!("{}.json", thread_id));
-        tokio::fs::write(&path, &state).await
+        tokio::fs::write(&path, &state)
+            .await
             .map_err(|e| crate::error::AiError::State(e.to_string()))
     }
 
     async fn load(&self, thread_id: &str) -> Result<Option<(String, Vec<u8>)>> {
         let _pattern = format!("{}*.json", thread_id);
-        let mut read_dir = tokio::fs::read_dir(&self.base_path).await
+        let mut read_dir = tokio::fs::read_dir(&self.base_path)
+            .await
             .map_err(|e| crate::error::AiError::State(e.to_string()))?;
 
-        while let Some(entry) = read_dir.next_entry().await
-            .map_err(|e| crate::error::AiError::State(e.to_string()))? {
+        while let Some(entry) = read_dir
+            .next_entry()
+            .await
+            .map_err(|e| crate::error::AiError::State(e.to_string()))?
+        {
             let path = entry.path();
             if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
                 if name == thread_id || name.starts_with(&format!("{}.", thread_id)) {
-                    let data = tokio::fs::read(&path).await
+                    let data = tokio::fs::read(&path)
+                        .await
                         .map_err(|e| crate::error::AiError::State(e.to_string()))?;
-                    let agent_name = path.parent()
+                    let agent_name = path
+                        .parent()
                         .and_then(|p| p.file_name())
                         .and_then(|s| s.to_str())
                         .unwrap_or("unknown")
@@ -93,14 +105,19 @@ impl StateStore for FileStateStore {
     }
 
     async fn delete(&self, thread_id: &str) -> Result<()> {
-        let mut read_dir = tokio::fs::read_dir(&self.base_path).await
+        let mut read_dir = tokio::fs::read_dir(&self.base_path)
+            .await
             .map_err(|e| crate::error::AiError::State(e.to_string()))?;
-        while let Some(entry) = read_dir.next_entry().await
-            .map_err(|e| crate::error::AiError::State(e.to_string()))? {
+        while let Some(entry) = read_dir
+            .next_entry()
+            .await
+            .map_err(|e| crate::error::AiError::State(e.to_string()))?
+        {
             let path = entry.path();
             if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
                 if name == thread_id || name.starts_with(&format!("{}.", thread_id)) {
-                    tokio::fs::remove_file(&path).await
+                    tokio::fs::remove_file(&path)
+                        .await
                         .map_err(|e| crate::error::AiError::State(e.to_string()))?;
                 }
             }
@@ -110,10 +127,14 @@ impl StateStore for FileStateStore {
 
     async fn list(&self) -> Result<Vec<String>> {
         let mut ids = Vec::new();
-        let mut read_dir = tokio::fs::read_dir(&self.base_path).await
+        let mut read_dir = tokio::fs::read_dir(&self.base_path)
+            .await
             .map_err(|e| crate::error::AiError::State(e.to_string()))?;
-        while let Some(entry) = read_dir.next_entry().await
-            .map_err(|e| crate::error::AiError::State(e.to_string()))? {
+        while let Some(entry) = read_dir
+            .next_entry()
+            .await
+            .map_err(|e| crate::error::AiError::State(e.to_string()))?
+        {
             if let Some(name) = entry.path().file_stem().and_then(|s| s.to_str()) {
                 ids.push(name.to_string());
             }

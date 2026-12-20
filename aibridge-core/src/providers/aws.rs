@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use futures::stream::BoxStream;
+use hmac::{Hmac, Mac};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
 use crate::error::{AiError, Result};
@@ -74,30 +74,41 @@ pub struct AwsBedrockProvider {
 
 impl AwsBedrockProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let access_key = config.api_key
+        let access_key = config
+            .api_key
             .or_else(|| std::env::var("AWS_ACCESS_KEY_ID").ok())
             .ok_or_else(|| AiError::ApiKeyMissing {
                 provider: "aws-bedrock".into(),
                 env_var: "AWS_ACCESS_KEY_ID".into(),
             })?;
 
-        let secret_key = config.aws_secret_key.clone()
+        let secret_key = config
+            .aws_secret_key
+            .clone()
             .or_else(|| std::env::var("AWS_SECRET_ACCESS_KEY").ok())
             .ok_or_else(|| AiError::ApiKeyMissing {
                 provider: "aws-bedrock".into(),
                 env_var: "AWS_SECRET_ACCESS_KEY".into(),
             })?;
 
-        let region = config.region.clone()
+        let region = config
+            .region
+            .clone()
             .or_else(|| std::env::var("AWS_REGION").ok())
             .or_else(|| std::env::var("AWS_DEFAULT_REGION").ok())
             .unwrap_or_else(|| "us-east-1".into());
 
-        let session_token = config.aws_session_token.clone()
+        let session_token = config
+            .aws_session_token
+            .clone()
             .or_else(|| std::env::var("AWS_SESSION_TOKEN").ok());
 
-        let base_url = config.base_url
-            .unwrap_or_else(|| format!("https://bedrock-runtime.{region}.amazonaws.com", region = region));
+        let base_url = config.base_url.unwrap_or_else(|| {
+            format!(
+                "https://bedrock-runtime.{region}.amazonaws.com",
+                region = region
+            )
+        });
 
         Ok(Self {
             http: Client::builder()
@@ -179,7 +190,9 @@ impl Provider for AwsBedrockProvider {
         let body = serde_json::to_string(&req)?;
         let (auth, amz_date, amz_token) = self.sign_request("POST", &url, &body).await?;
 
-        let mut builder = self.http.post(&url)
+        let mut builder = self
+            .http
+            .post(&url)
             .header("Content-Type", "application/json")
             .header("Authorization", &auth)
             .header("X-Amz-Date", &amz_date);
@@ -200,7 +213,9 @@ impl Provider for AwsBedrockProvider {
         }
 
         let raw: BedrockResponse = resp.json().await?;
-        let text = raw.content.iter()
+        let text = raw
+            .content
+            .iter()
             .filter(|b| b.block_type == "text")
             .filter_map(|b| b.text.clone())
             .collect::<Vec<_>>()
@@ -245,7 +260,8 @@ impl Provider for AwsBedrockProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -257,7 +273,9 @@ impl Provider for AwsBedrockProvider {
         _max_tokens: Option<i32>,
         _extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        Err(AiError::Stream("AWS Bedrock streaming not yet implemented".into()))
+        Err(AiError::Stream(
+            "AWS Bedrock streaming not yet implemented".into(),
+        ))
     }
 
     async fn achat_completions_create_stream(
@@ -269,7 +287,9 @@ impl Provider for AwsBedrockProvider {
         _max_tokens: Option<i32>,
         _extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        Err(AiError::Stream("AWS Bedrock streaming not yet implemented".into()))
+        Err(AiError::Stream(
+            "AWS Bedrock streaming not yet implemented".into(),
+        ))
     }
 }
 
@@ -284,7 +304,12 @@ impl AwsBedrockProvider {
         mac.finalize().into_bytes().to_vec()
     }
 
-    async fn sign_request(&self, method: &str, url: &str, body: &str) -> Result<(String, String, Option<String>)> {
+    async fn sign_request(
+        &self,
+        method: &str,
+        url: &str,
+        body: &str,
+    ) -> Result<(String, String, Option<String>)> {
         // 解析 URL 提取 host 和 path
         let (host, path) = if let Some(rest) = url.strip_prefix("https://") {
             let (h, p) = rest.split_once('/').unwrap_or((rest, ""));

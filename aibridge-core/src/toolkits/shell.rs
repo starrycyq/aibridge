@@ -13,7 +13,8 @@ pub fn register(tools: &mut Tools) {
             "required": ["command"]
         }),
         |args| {
-            let command = args.get("command")
+            let command = args
+                .get("command")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'command' argument".into()))?;
 
@@ -33,7 +34,8 @@ pub fn register(tools: &mut Tools) {
                 cmd.current_dir(dir);
             }
 
-            let output = cmd.output()
+            let output = cmd
+                .output()
                 .map_err(|e| crate::error::AiError::Tool(format!("Command failed: {e}")))?;
 
             let stdout = String::from_utf8_lossy(&output.stdout).to_string();

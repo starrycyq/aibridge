@@ -1,22 +1,22 @@
-pub mod openai_compat;
 pub mod anthropic;
-pub mod gemini;
 pub mod cohere;
 pub mod deepgram;
+pub mod gemini;
 pub mod mistral;
+pub mod openai_compat;
 
 mod aws;
 mod google;
 
 use crate::error::{AiError, Result};
 use crate::provider::{Provider, ProviderConfig};
-use crate::providers::openai_compat::OpenAiCompatProvider;
 use crate::providers::anthropic::AnthropicProvider;
-use crate::providers::gemini::GeminiProvider;
-use crate::providers::cohere::CohereProvider;
-use crate::providers::mistral::MistralProvider;
 use crate::providers::aws::AwsBedrockProvider;
+use crate::providers::cohere::CohereProvider;
+use crate::providers::gemini::GeminiProvider;
 use crate::providers::google::GoogleProvider;
+use crate::providers::mistral::MistralProvider;
+use crate::providers::openai_compat::OpenAiCompatProvider;
 
 /// 每个 provider 的默认模型（UI 模型下拉只能拿到 "provider:*"，服务端展开为真实模型名）
 pub fn default_model(provider: &str) -> &'static str {
@@ -86,7 +86,10 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
     ("edenai", "https://api.edenai.run/v2"),
     ("inception", "https://api.inceptionlabs.ai/v1"),
     ("watsonx", "https://us-south.ml.cloud.ibm.com/ml/v1"),
-    ("tongyi", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+    (
+        "tongyi",
+        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    ),
     ("mistral", "https://api.mistral.ai/v1"),
     ("cohere", "https://api.cohere.ai/v1"),
     ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
@@ -94,18 +97,47 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
 ];
 
 const OPENAI_COMPAT_PROVIDERS: &[&str] = &[
-    "openai", "deepseek", "groq", "ollama", "lmstudio", "fireworks",
-    "together", "nebius", "sambanova", "openrouter", "requesty",
-    "featherless", "cerebras", "crusoe", "xai", "huggingface",
-    "edenai", "inception", "watsonx", "tongyi", "azure", "zhipu", "agnes",
+    "openai",
+    "deepseek",
+    "groq",
+    "ollama",
+    "lmstudio",
+    "fireworks",
+    "together",
+    "nebius",
+    "sambanova",
+    "openrouter",
+    "requesty",
+    "featherless",
+    "cerebras",
+    "crusoe",
+    "xai",
+    "huggingface",
+    "edenai",
+    "inception",
+    "watsonx",
+    "tongyi",
+    "azure",
+    "zhipu",
+    "agnes",
 ];
 
 #[allow(dead_code)]
 const NATIVE_PROVIDERS: &[&str] = &[
-    "anthropic", "gemini", "cohere", "mistral", "deepgram", "aws-bedrock", "google", "vertexai",
+    "anthropic",
+    "gemini",
+    "cohere",
+    "mistral",
+    "deepgram",
+    "aws-bedrock",
+    "google",
+    "vertexai",
 ];
 
-pub fn create_provider(provider_key: &str, mut config: ProviderConfig) -> Result<Box<dyn Provider>> {
+pub fn create_provider(
+    provider_key: &str,
+    mut config: ProviderConfig,
+) -> Result<Box<dyn Provider>> {
     if cfg!(feature = "cli") {
         let _ = dotenvy::dotenv();
     }
@@ -130,7 +162,9 @@ pub fn create_provider(provider_key: &str, mut config: ProviderConfig) -> Result
         "cohere" => Ok(Box::new(CohereProvider::new(config)?)),
         "deepgram" => Err(AiError::ProviderError {
             provider: "deepgram".into(),
-            message: "Deepgram is an audio-only provider. Use client.transcriptions_create() instead.".into(),
+            message:
+                "Deepgram is an audio-only provider. Use client.transcriptions_create() instead."
+                    .into(),
         }),
         "mistral" => Ok(Box::new(MistralProvider::new(config)?)),
         "aws-bedrock" => Ok(Box::new(AwsBedrockProvider::new(config)?)),
@@ -139,11 +173,20 @@ pub fn create_provider(provider_key: &str, mut config: ProviderConfig) -> Result
             if OPENAI_COMPAT_PROVIDERS.contains(&provider_key) {
                 let api_key = config.api_key.clone().unwrap_or_default();
                 let base_url = config.base_url.clone().unwrap_or_default();
-                Ok(Box::new(OpenAiCompatProvider::new(provider_key, base_url, api_key, config.extra_headers.clone())?))
+                Ok(Box::new(OpenAiCompatProvider::new(
+                    provider_key,
+                    base_url,
+                    api_key,
+                    config.extra_headers.clone(),
+                )?))
             } else {
                 Err(AiError::ProviderNotFound {
                     provider: provider_key.into(),
-                    available: PROVIDER_ENV_MAP.iter().map(|(k, _)| *k).collect::<Vec<_>>().join(", "),
+                    available: PROVIDER_ENV_MAP
+                        .iter()
+                        .map(|(k, _)| *k)
+                        .collect::<Vec<_>>()
+                        .join(", "),
                 })
             }
         }

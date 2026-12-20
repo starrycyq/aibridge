@@ -91,15 +91,24 @@ fn build_router(state: AppState) -> Router {
         .route("/v1/chat/completions", post(handle_v1_chat))
         .route("/providers", get(handle_providers))
         .route("/keys", post(handle_set_key).get(handle_list_keys))
-        .route("/sessions", get(handle_list_sessions).delete(handle_clear_session))
-        .route("/sessions/:id", get(handle_get_session).delete(handle_delete_session))
+        .route(
+            "/sessions",
+            get(handle_list_sessions).delete(handle_clear_session),
+        )
+        .route(
+            "/sessions/:id",
+            get(handle_get_session).delete(handle_delete_session),
+        )
         .route("/agent", post(handle_agent))
         .route("/capture", get(handle_capture))
         .route("/stop", post(handle_stop))
         // P2 新增：用量统计 / 审计日志 / fallback 配置
         .route("/usage", get(handle_usage).delete(handle_usage_reset))
         .route("/audit", get(handle_audit))
-        .route("/fallback", get(handle_fallback_list).post(handle_fallback_set))
+        .route(
+            "/fallback",
+            get(handle_fallback_list).post(handle_fallback_set),
+        )
         .route("/fallback/:provider", delete(handle_fallback_delete))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -169,8 +178,8 @@ async fn handle_providers(State(state): State<AppState>) -> Json<serde_json::Val
     let ks = state.key_store.lock().await;
     let mut list = Vec::new();
     for (key, env_var) in providers::PROVIDER_ENV_MAP {
-        let configured = ks.get(key).is_some()
-            || (!env_var.is_empty() && std::env::var(env_var).is_ok());
+        let configured =
+            ks.get(key).is_some() || (!env_var.is_empty() && std::env::var(env_var).is_ok());
         list.push(json!({
             "id": key,
             "env_var": env_var,
@@ -321,13 +330,29 @@ async fn handle_v1_chat(
     };
 
     if req.stream {
-        handle_streaming_chat(state, &model, messages, &session_id, req.temperature, req.max_tokens, req.tools.unwrap_or_default())
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+        handle_streaming_chat(
+            state,
+            &model,
+            messages,
+            &session_id,
+            req.temperature,
+            req.max_tokens,
+            req.tools.unwrap_or_default(),
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
     } else {
-        handle_sync_chat(state, &model, messages, &session_id, req.temperature, req.max_tokens, req.tools.unwrap_or_default())
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+        handle_sync_chat(
+            state,
+            &model,
+            messages,
+            &session_id,
+            req.temperature,
+            req.max_tokens,
+            req.tools.unwrap_or_default(),
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
     }
 }
 
@@ -386,28 +411,44 @@ async fn handle_sync_chat(
         };
 
         match provider
-            .chat_completions_create(&model_name, &messages, &tools, temperature, max_tokens, None)
+            .chat_completions_create(
+                &model_name,
+                &messages,
+                &tools,
+                temperature,
+                max_tokens,
+                None,
+            )
             .await
         {
             Ok(response) => {
                 // 用量统计
-                state.usage.record_success(
-                    pk,
-                    response.usage.as_ref().and_then(|u| u.prompt_tokens),
-                    response.usage.as_ref().and_then(|u| u.completion_tokens),
-                ).await;
+                state
+                    .usage
+                    .record_success(
+                        pk,
+                        response.usage.as_ref().and_then(|u| u.prompt_tokens),
+                        response.usage.as_ref().and_then(|u| u.completion_tokens),
+                    )
+                    .await;
 
                 // 审计日志
-                state.audit.record(AuditEntry {
-                    provider: pk.clone(),
-                    model: model.into(),
-                    session: Some(session_id.into()),
-                    success: true,
-                    prompt_tokens: response.usage.as_ref().and_then(|u| u.prompt_tokens),
-                    completion_tokens: response.usage.as_ref().and_then(|u| u.completion_tokens),
-                    duration_ms: start.elapsed().as_millis() as u64,
-                    ..AuditEntry::new(pk.clone(), model_name.clone())
-                }).await;
+                state
+                    .audit
+                    .record(AuditEntry {
+                        provider: pk.clone(),
+                        model: model.into(),
+                        session: Some(session_id.into()),
+                        success: true,
+                        prompt_tokens: response.usage.as_ref().and_then(|u| u.prompt_tokens),
+                        completion_tokens: response
+                            .usage
+                            .as_ref()
+                            .and_then(|u| u.completion_tokens),
+                        duration_ms: start.elapsed().as_millis() as u64,
+                        ..AuditEntry::new(pk.clone(), model_name.clone())
+                    })
+                    .await;
 
                 // session 存储
                 {
@@ -453,15 +494,18 @@ async fn handle_sync_chat(
                 let err_msg = e.to_string();
                 tracing::warn!("provider {} failed: {} — trying fallback", pk, err_msg);
                 state.usage.record_error(pk).await;
-                state.audit.record(AuditEntry {
-                    provider: pk.clone(),
-                    model: model.into(),
-                    session: Some(session_id.into()),
-                    success: false,
-                    error: Some(err_msg.clone()),
-                    duration_ms: start.elapsed().as_millis() as u64,
-                    ..AuditEntry::new(pk.clone(), model_name.clone())
-                }).await;
+                state
+                    .audit
+                    .record(AuditEntry {
+                        provider: pk.clone(),
+                        model: model.into(),
+                        session: Some(session_id.into()),
+                        success: false,
+                        error: Some(err_msg.clone()),
+                        duration_ms: start.elapsed().as_millis() as u64,
+                        ..AuditEntry::new(pk.clone(), model_name.clone())
+                    })
+                    .await;
                 last_error = Some(err_msg);
                 continue;
             }
@@ -511,7 +555,14 @@ async fn handle_streaming_chat(
     }
 
     let stream = provider
-        .chat_completions_create_stream(&model_name, &messages, &tools, temperature, max_tokens, None)
+        .chat_completions_create_stream(
+            &model_name,
+            &messages,
+            &tools,
+            temperature,
+            max_tokens,
+            None,
+        )
         .await?;
 
     let session_state = state.clone();
@@ -521,55 +572,56 @@ async fn handle_streaming_chat(
     let full_content = Arc::new(tokio::sync::Mutex::new(String::new()));
     let full_content_clone = full_content.clone();
 
-    let mapped = stream.then(move |chunk_result| {
-        let full_content = full_content_clone.clone();
-        async move {
-            match chunk_result {
-                Ok(chunk) => {
-                    for choice in &chunk.choices {
-                        if let Some(ref content) = choice.delta.content {
-                            full_content.lock().await.push_str(content);
+    let mapped = stream
+        .then(move |chunk_result| {
+            let full_content = full_content_clone.clone();
+            async move {
+                match chunk_result {
+                    Ok(chunk) => {
+                        for choice in &chunk.choices {
+                            if let Some(ref content) = choice.delta.content {
+                                full_content.lock().await.push_str(content);
+                            }
                         }
+                        let line = format!(
+                            "data: {}\n\n",
+                            serde_json::to_string(&chunk).unwrap_or_default()
+                        );
+                        Ok::<_, std::io::Error>(line)
                     }
-                    let line = format!(
-                        "data: {}\n\n",
-                        serde_json::to_string(&chunk).unwrap_or_default()
-                    );
-                    Ok::<_, std::io::Error>(line)
-                }
-                Err(e) => {
-                    let err = json!({"error": e.to_string()});
-                    let line = format!(
-                        "data: {}\n\n",
-                        serde_json::to_string(&err).unwrap_or_default()
-                    );
-                    Ok(line)
+                    Err(e) => {
+                        let err = json!({"error": e.to_string()});
+                        let line = format!(
+                            "data: {}\n\n",
+                            serde_json::to_string(&err).unwrap_or_default()
+                        );
+                        Ok(line)
+                    }
                 }
             }
-        }
-    })
-    .chain(futures::stream::once(async move {
-        // 流结束后保存 assistant 响应到 session
-        let content = full_content.lock().await.clone();
-        let mut sess = session_state.sessions.lock().await;
-        sess.push(
-            &session_id,
-            "assistant",
-            &content,
-            Some(&provider_key_owned),
-            Some(&model_owned),
-        );
-        drop(sess);
-        Ok::<_, std::io::Error>("data: [DONE]\n\n".to_string())
-    }));
+        })
+        .chain(futures::stream::once(async move {
+            // 流结束后保存 assistant 响应到 session
+            let content = full_content.lock().await.clone();
+            let mut sess = session_state.sessions.lock().await;
+            sess.push(
+                &session_id,
+                "assistant",
+                &content,
+                Some(&provider_key_owned),
+                Some(&model_owned),
+            );
+            drop(sess);
+            Ok::<_, std::io::Error>("data: [DONE]\n\n".to_string())
+        }));
 
     let mut resp = Response::new(axum::body::Body::from_stream(mapped));
-    resp.headers_mut().insert(
-        "content-type",
-        "text/event-stream".parse().unwrap(),
-    );
-    resp.headers_mut().insert("cache-control", "no-cache".parse().unwrap());
-    resp.headers_mut().insert("connection", "keep-alive".parse().unwrap());
+    resp.headers_mut()
+        .insert("content-type", "text/event-stream".parse().unwrap());
+    resp.headers_mut()
+        .insert("cache-control", "no-cache".parse().unwrap());
+    resp.headers_mut()
+        .insert("connection", "keep-alive".parse().unwrap());
 
     Ok(resp)
 }
@@ -612,11 +664,8 @@ async fn handle_agent(
         _ => format!("{}:default", req.provider),
     };
 
-    let agent = aibridge_core::agents::Agent::new(
-        "agent",
-        &agent_model,
-        "You are a helpful AI assistant.",
-    );
+    let agent =
+        aibridge_core::agents::Agent::new("agent", &agent_model, "You are a helpful AI assistant.");
     let mut client = Client::with_configs({
         let mut map = HashMap::new();
         map.insert(req.provider.clone(), config);
@@ -639,9 +688,21 @@ async fn handle_agent(
 
     {
         let mut sess = state.sessions.lock().await;
-        sess.push(&session_id, "user", &req.task, Some(&req.provider), Some(&agent_model));
+        sess.push(
+            &session_id,
+            "user",
+            &req.task,
+            Some(&req.provider),
+            Some(&agent_model),
+        );
         if let Some(ref output) = result.final_output {
-            sess.push(&session_id, "assistant", output, Some(&req.provider), Some(&agent_model));
+            sess.push(
+                &session_id,
+                "assistant",
+                output,
+                Some(&req.provider),
+                Some(&agent_model),
+            );
         }
     }
 
@@ -756,7 +817,9 @@ async fn handle_fallback_set(
     let mut mgr = state.fallback.lock().await;
     mgr.set_chain(&req.provider, req.chain.clone());
     drop(mgr);
-    Ok(Json(json!({"ok": true, "provider": req.provider, "chain": req.chain})))
+    Ok(Json(
+        json!({"ok": true, "provider": req.provider, "chain": req.chain}),
+    ))
 }
 
 async fn handle_fallback_delete(

@@ -3,7 +3,10 @@ use futures::stream::BoxStream;
 use std::collections::HashMap;
 
 use crate::error::Result;
-use crate::message::{ChatMessage, ChatCompletionResponse, ChatCompletionChunk, Tool, TranscriptionResult, StreamingTranscriptionChunk};
+use crate::message::{
+    ChatCompletionChunk, ChatCompletionResponse, ChatMessage, StreamingTranscriptionChunk, Tool,
+    TranscriptionResult,
+};
 
 #[derive(Debug, Clone, Default)]
 pub struct ProviderConfig {
@@ -94,7 +97,10 @@ pub trait AudioProvider: Send + Sync {
 pub struct ProviderFactory;
 
 impl ProviderFactory {
-    pub fn create_provider(provider_key: &str, config: ProviderConfig) -> Result<Box<dyn Provider>> {
+    pub fn create_provider(
+        provider_key: &str,
+        config: ProviderConfig,
+    ) -> Result<Box<dyn Provider>> {
         let providers = crate::providers::PROVIDER_ENV_MAP;
         let supported: Vec<&str> = providers.iter().map(|(k, _)| *k).collect();
 
@@ -109,6 +115,9 @@ impl ProviderFactory {
     }
 
     pub fn get_supported_providers() -> Vec<&'static str> {
-        crate::providers::PROVIDER_ENV_MAP.iter().map(|(k, _)| *k).collect()
+        crate::providers::PROVIDER_ENV_MAP
+            .iter()
+            .map(|(k, _)| *k)
+            .collect()
     }
 }

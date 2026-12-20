@@ -139,7 +139,9 @@ mod tests {
         log.record(entry).await;
         log.flush().await;
 
-        let raw = tokio::fs::read_to_string(dir.join("audit.log")).await.unwrap();
+        let raw = tokio::fs::read_to_string(dir.join("audit.log"))
+            .await
+            .unwrap();
         assert!(raw.contains("openai"));
         assert!(raw.contains("gpt-4o"));
 

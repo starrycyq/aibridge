@@ -79,15 +79,23 @@ pub struct CohereProvider {
 
 impl CohereProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: "cohere".into(),
-                env_var: "COHERE_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: "cohere".into(),
+            env_var: "COHERE_API_KEY".into(),
+        })?;
 
-        let base_url = config.base_url.unwrap_or_else(|| "https://api.cohere.ai/v1".into());
+        let base_url = config
+            .base_url
+            .unwrap_or_else(|| "https://api.cohere.ai/v1".into());
 
-        Ok(Self { http: Client::builder().timeout(std::time::Duration::from_secs(120)).build().unwrap_or_else(|_| Client::new()), api_key, base_url })
+        Ok(Self {
+            http: Client::builder()
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .unwrap_or_else(|_| Client::new()),
+            api_key,
+            base_url,
+        })
     }
 
     fn convert_messages(messages: &[ChatMessage]) -> (String, Vec<CohereChatMessage>) {
@@ -109,11 +117,14 @@ impl CohereProvider {
                 }
                 "assistant" => {
                     let tool_calls = msg.tool_calls.as_ref().map(|calls| {
-                        calls.iter().map(|tc| CohereToolCall {
-                            name: tc.function.name.clone(),
-                            parameters: serde_json::from_str(&tc.function.arguments)
-                                .unwrap_or(serde_json::json!({})),
-                        }).collect()
+                        calls
+                            .iter()
+                            .map(|tc| CohereToolCall {
+                                name: tc.function.name.clone(),
+                                parameters: serde_json::from_str(&tc.function.arguments)
+                                    .unwrap_or(serde_json::json!({})),
+                            })
+                            .collect()
                     });
                     chat_history.push(CohereChatMessage {
                         role: "CHATBOT".into(),
@@ -131,7 +142,10 @@ impl CohereProvider {
                 "tool" => {
                     chat_history.push(CohereChatMessage {
                         role: "USER".into(),
-                        message: format!("Tool result: {}", msg.content.clone().unwrap_or_default()),
+                        message: format!(
+                            "Tool result: {}",
+                            msg.content.clone().unwrap_or_default()
+                        ),
                         tool_calls: None,
                     });
                 }
@@ -143,25 +157,30 @@ impl CohereProvider {
     }
 
     fn convert_tools(tools: &[Tool]) -> Vec<CohereTool> {
-        tools.iter().filter(|t| t.tool_type == "function").map(|t| {
-            CohereTool {
+        tools
+            .iter()
+            .filter(|t| t.tool_type == "function")
+            .map(|t| CohereTool {
                 name: t.function.name.clone(),
                 description: t.function.description.clone(),
                 parameter_definitions: Some(t.function.parameters.clone()),
-            }
-        }).collect()
+            })
+            .collect()
     }
 
     fn normalize_response(resp: CohereResponse) -> ChatCompletionResponse {
         let tool_calls = resp.tool_calls.map(|calls| {
-            calls.into_iter().map(|tc| ToolCall {
-                id: uuid::Uuid::new_v4().to_string(),
-                call_type: "function".into(),
-                function: Function {
-                    name: tc.name,
-                    arguments: serde_json::to_string(&tc.parameters).unwrap_or_default(),
-                },
-            }).collect()
+            calls
+                .into_iter()
+                .map(|tc| ToolCall {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    call_type: "function".into(),
+                    function: Function {
+                        name: tc.name,
+                        arguments: serde_json::to_string(&tc.parameters).unwrap_or_default(),
+                    },
+                })
+                .collect()
         });
 
         let mut usage = None;
@@ -170,7 +189,10 @@ impl CohereProvider {
                 usage = Some(Usage {
                     prompt_tokens: units.input_tokens,
                     completion_tokens: units.output_tokens,
-                    total_tokens: units.input_tokens.zip(units.output_tokens).map(|(i, o)| i + o),
+                    total_tokens: units
+                        .input_tokens
+                        .zip(units.output_tokens)
+                        .map(|(i, o)| i + o),
                     completion_tokens_details: None,
                     prompt_tokens_details: None,
                 });
@@ -178,7 +200,9 @@ impl CohereProvider {
         }
 
         ChatCompletionResponse {
-            id: resp.generation_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+            id: resp
+                .generation_id
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
             object: "chat.completion".into(),
             created: chrono::Utc::now().timestamp(),
             model: String::new(),
@@ -223,7 +247,11 @@ impl Provider for CohereProvider {
         let req = CohereRequest {
             model: model.into(),
             message,
-            chat_history: if chat_history.is_empty() { None } else { Some(chat_history) },
+            chat_history: if chat_history.is_empty() {
+                None
+            } else {
+                Some(chat_history)
+            },
             temperature,
             max_tokens,
             tools: converted_tools,
@@ -231,7 +259,9 @@ impl Provider for CohereProvider {
         };
 
         let url = format!("{}/chat", self.base_url.trim_end_matches('/'));
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
             .json(&req)
@@ -260,7 +290,8 @@ impl Provider for CohereProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -272,7 +303,9 @@ impl Provider for CohereProvider {
         _max_tokens: Option<i32>,
         _extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        Err(AiError::Stream("Cohere streaming not yet implemented".into()))
+        Err(AiError::Stream(
+            "Cohere streaming not yet implemented".into(),
+        ))
     }
 
     async fn achat_completions_create_stream(
@@ -284,6 +317,8 @@ impl Provider for CohereProvider {
         _max_tokens: Option<i32>,
         _extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        Err(AiError::Stream("Cohere streaming not yet implemented".into()))
+        Err(AiError::Stream(
+            "Cohere streaming not yet implemented".into(),
+        ))
     }
 }

@@ -28,7 +28,11 @@ pub struct AllowAllToolPolicy;
 
 impl ToolPolicy for AllowAllToolPolicy {
     fn evaluate(&self, _ctx: &ToolPolicyContext) -> ToolPolicyDecision {
-        ToolPolicyDecision { allowed: true, reason: None, metadata: serde_json::Value::Null }
+        ToolPolicyDecision {
+            allowed: true,
+            reason: None,
+            metadata: serde_json::Value::Null,
+        }
     }
 }
 

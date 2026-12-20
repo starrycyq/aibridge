@@ -56,15 +56,20 @@ pub struct DeepgramProvider {
 
 impl DeepgramProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: "deepgram".into(),
-                env_var: "DEEPGRAM_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: "deepgram".into(),
+            env_var: "DEEPGRAM_API_KEY".into(),
+        })?;
 
-        let base_url = config.base_url.unwrap_or_else(|| "https://api.deepgram.com/v1".into());
+        let base_url = config
+            .base_url
+            .unwrap_or_else(|| "https://api.deepgram.com/v1".into());
 
-        Ok(Self { http: Client::new(), api_key, base_url })
+        Ok(Self {
+            http: Client::new(),
+            api_key,
+            base_url,
+        })
     }
 }
 
@@ -106,7 +111,9 @@ impl AudioProvider for DeepgramProvider {
             "audio/wav"
         };
 
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Authorization", format!("Token {}", self.api_key))
             .header("Content-Type", content_type)
             .body(audio_data)
@@ -128,24 +135,35 @@ impl AudioProvider for DeepgramProvider {
             utterances: None,
         });
 
-        let text = results.channels.first()
+        let text = results
+            .channels
+            .first()
             .and_then(|c| c.alternatives.first())
             .map(|a| a.transcript.clone())
             .unwrap_or_default();
 
-        let confidence = results.channels.first()
+        let confidence = results
+            .channels
+            .first()
             .and_then(|c| c.alternatives.first())
             .and_then(|a| a.confidence);
 
-        let words: Vec<TranscriptionWord> = results.channels.first()
+        let words: Vec<TranscriptionWord> = results
+            .channels
+            .first()
             .and_then(|c| c.alternatives.first())
-            .map(|a| a.words.iter().map(|w| TranscriptionWord {
-                word: w.word.clone(),
-                start: w.start,
-                end: w.end,
-                confidence: w.confidence,
-                speaker: w.speaker,
-            }).collect())
+            .map(|a| {
+                a.words
+                    .iter()
+                    .map(|w| TranscriptionWord {
+                        word: w.word.clone(),
+                        start: w.start,
+                        end: w.end,
+                        confidence: w.confidence,
+                        speaker: w.speaker,
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
 
         Ok(TranscriptionResult {
@@ -170,6 +188,8 @@ impl AudioProvider for DeepgramProvider {
         _temperature: Option<f64>,
         _extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<StreamingTranscriptionChunk>>> {
-        Err(AiError::Audio("Deepgram streaming via WebSocket not yet implemented in CLI mode".into()))
+        Err(AiError::Audio(
+            "Deepgram streaming via WebSocket not yet implemented in CLI mode".into(),
+        ))
     }
 }

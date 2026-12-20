@@ -1,7 +1,5 @@
 use regex::Regex;
 
-
-
 #[derive(Debug, Clone)]
 pub struct ValidationOutput {
     pub valid: bool,
@@ -12,43 +10,97 @@ pub struct ValidationOutput {
 const DANGEROUS_PATTERNS: &[(&str, &str)] = &[
     (r"\beval\s*\(", "Prohibited: eval()"),
     (r"\bFunction\s*\(", "Prohibited: Function constructor"),
-    (r#"\brequire\s*\(\s*['"]child_process"#, "Prohibited: child_process module"),
+    (
+        r#"\brequire\s*\(\s*['"]child_process"#,
+        "Prohibited: child_process module",
+    ),
     (r#"\brequire\s*\(\s*['"]fs"#, "Prohibited: fs module"),
-    (r#"\brequire\s*\(\s*['"]os\s*['"]\s*\)"#, "Prohibited: os module"),
+    (
+        r#"\brequire\s*\(\s*['"]os\s*['"]\s*\)"#,
+        "Prohibited: os module",
+    ),
     (r"\bprocess\.exit\s*\(", "Prohibited: process.exit()"),
     (r"\bexecSync\s*\(", "Prohibited: execSync"),
     (r"\bexec\s*\(", "Prohibited: exec()"),
     (r"\bspawn\s*\(", "Prohibited: spawn()"),
     (r"\bexecFile\s*\(", "Prohibited: execFile()"),
     (r"\bimport\s+os\b", "Python: Prohibited import os"),
-    (r"\bimport\s+subprocess\b", "Python: Prohibited import subprocess"),
+    (
+        r"\bimport\s+subprocess\b",
+        "Python: Prohibited import subprocess",
+    ),
     (r"\bimport\s+sys\b", "Python: Prohibited import sys"),
     (r"\bimport\s+socket\b", "Python: Prohibited import socket"),
-    (r"\bfrom\s+os\s+import\b", "Python: Prohibited from os import"),
-    (r"\bfrom\s+subprocess\s+import\b", "Python: Prohibited from subprocess import"),
-    (r"\bfrom\s+sys\s+import\b", "Python: Prohibited from sys import"),
-    (r"\bfrom\s+socket\s+import\b", "Python: Prohibited from socket import"),
+    (
+        r"\bfrom\s+os\s+import\b",
+        "Python: Prohibited from os import",
+    ),
+    (
+        r"\bfrom\s+subprocess\s+import\b",
+        "Python: Prohibited from subprocess import",
+    ),
+    (
+        r"\bfrom\s+sys\s+import\b",
+        "Python: Prohibited from sys import",
+    ),
+    (
+        r"\bfrom\s+socket\s+import\b",
+        "Python: Prohibited from socket import",
+    ),
     (r"\bos\.system\s*\(", "Python: Prohibited os.system()"),
     (r"\bos\.popen\s*\(", "Python: Prohibited os.popen()"),
-    (r"\bsubprocess\.run\s*\(", "Python: Prohibited subprocess.run()"),
-    (r"\bsubprocess\.call\s*\(", "Python: Prohibited subprocess.call()"),
-    (r"\bsubprocess\.Popen\s*\(", "Python: Prohibited subprocess.Popen()"),
-    (r#"\bopen\s*\(\s*['"][a-zA-Z]:\\"#, "Prohibited: absolute path access"),
-    (r#"\bopen\s*\(\s*['"]/etc/"#, "Prohibited: system directory access"),
-    (r#"\bopen\s*\(\s*['"]/var/"#, "Prohibited: system directory access"),
-    (r#"\bopen\s*\(\s*['"]/usr/"#, "Prohibited: system directory access"),
-    (r#"\bopen\s*\(\s*['"]/root"#, "Prohibited: root directory access"),
+    (
+        r"\bsubprocess\.run\s*\(",
+        "Python: Prohibited subprocess.run()",
+    ),
+    (
+        r"\bsubprocess\.call\s*\(",
+        "Python: Prohibited subprocess.call()",
+    ),
+    (
+        r"\bsubprocess\.Popen\s*\(",
+        "Python: Prohibited subprocess.Popen()",
+    ),
+    (
+        r#"\bopen\s*\(\s*['"][a-zA-Z]:\\"#,
+        "Prohibited: absolute path access",
+    ),
+    (
+        r#"\bopen\s*\(\s*['"]/etc/"#,
+        "Prohibited: system directory access",
+    ),
+    (
+        r#"\bopen\s*\(\s*['"]/var/"#,
+        "Prohibited: system directory access",
+    ),
+    (
+        r#"\bopen\s*\(\s*['"]/usr/"#,
+        "Prohibited: system directory access",
+    ),
+    (
+        r#"\bopen\s*\(\s*['"]/root"#,
+        "Prohibited: root directory access",
+    ),
     (r"\brm\s+-rf\b", "Prohibited: rm -rf"),
     (r"\bshutil\.rmtree\b", "Python: Prohibited shutil.rmtree"),
-    (r"\bpickle\.(loads|load)\b", "Prohibited: pickle deserialization"),
-    (r"\bmarshal\.(loads|load)\b", "Prohibited: marshal deserialization"),
+    (
+        r"\bpickle\.(loads|load)\b",
+        "Prohibited: pickle deserialization",
+    ),
+    (
+        r"\bmarshal\.(loads|load)\b",
+        "Prohibited: marshal deserialization",
+    ),
     (r"\bcompile\s*\(", "Prohibited: compile()"),
     (r"\binput\s*\(", "Prohibited: input() (interactive)"),
     (r"\bbreakpoint\s*\(", "Prohibited: breakpoint()"),
     (r"\bexit\s*\(", "Prohibited: exit()"),
     (r"\bquit\s*\(", "Prohibited: quit()"),
     (r"\b__builtins__", "Prohibited: __builtins__ access"),
-    (r#"\bgetattr\s*\(\s*\w+\s*,\s*['"]__"#, "Prohibited: private attribute access"),
+    (
+        r#"\bgetattr\s*\(\s*\w+\s*,\s*['"]__"#,
+        "Prohibited: private attribute access",
+    ),
     (r"\bglobals\s*\(\)", "Prohibited: globals()"),
     (r"\blocals\s*\(\)", "Prohibited: locals()"),
     (r"\bvars\s*\(\)", "Prohibited: vars()"),
@@ -56,20 +108,71 @@ const DANGEROUS_PATTERNS: &[(&str, &str)] = &[
 ];
 
 const PYTHON_ALLOWED_MODULES: &[&str] = &[
-    "math", "cmath", "random", "statistics", "datetime", "time",
-    "calendar", "collections", "itertools", "functools", "operator",
-    "string", "re", "textwrap", "unicodedata", "json", "csv",
-    "html", "xml", "typing", "dataclasses", "enum", "copy",
-    "pprint", "reprlib", "numbers", "decimal", "fractions",
-    "array", "bisect", "heapq", "pathlib", "glob", "fnmatch",
-    "io", "sysconfig", "hashlib", "hmac", "secrets", "base64",
-    "binascii", "struct", "codecs", "difflib", "uuid", "graphlib",
+    "math",
+    "cmath",
+    "random",
+    "statistics",
+    "datetime",
+    "time",
+    "calendar",
+    "collections",
+    "itertools",
+    "functools",
+    "operator",
+    "string",
+    "re",
+    "textwrap",
+    "unicodedata",
+    "json",
+    "csv",
+    "html",
+    "xml",
+    "typing",
+    "dataclasses",
+    "enum",
+    "copy",
+    "pprint",
+    "reprlib",
+    "numbers",
+    "decimal",
+    "fractions",
+    "array",
+    "bisect",
+    "heapq",
+    "pathlib",
+    "glob",
+    "fnmatch",
+    "io",
+    "sysconfig",
+    "hashlib",
+    "hmac",
+    "secrets",
+    "base64",
+    "binascii",
+    "struct",
+    "codecs",
+    "difflib",
+    "uuid",
+    "graphlib",
 ];
 
 const JAVASCRIPT_ALLOWED_MODULES: &[&str] = &[
-    "lodash", "underscore", "moment", "date-fns", "dayjs",
-    "axios", "uuid", "crypto-js", "decimal.js", "big.js",
-    "bignumber.js", "ramda", "immutable", "zod", "yup", "joi",
+    "lodash",
+    "underscore",
+    "moment",
+    "date-fns",
+    "dayjs",
+    "axios",
+    "uuid",
+    "crypto-js",
+    "decimal.js",
+    "big.js",
+    "bignumber.js",
+    "ramda",
+    "immutable",
+    "zod",
+    "yup",
+    "joi",
 ];
 
 const MAX_CODE_LENGTH: usize = 50000;
@@ -112,16 +215,27 @@ pub fn validate_code_with_config(
 
     if code.trim().is_empty() {
         errors.push("Code cannot be empty".into());
-        return ValidationOutput { valid: false, errors, warnings };
+        return ValidationOutput {
+            valid: false,
+            errors,
+            warnings,
+        };
     }
 
     if code.len() > config.max_code_length {
-        errors.push(format!("Code too long ({} > {})", code.len(), config.max_code_length));
+        errors.push(format!(
+            "Code too long ({} > {})",
+            code.len(),
+            config.max_code_length
+        ));
     }
 
     let line_count = code.lines().count();
     if line_count > config.max_lines {
-        warnings.push(format!("Line count exceeds limit ({} > {})", line_count, config.max_lines));
+        warnings.push(format!(
+            "Line count exceeds limit ({} > {})",
+            line_count, config.max_lines
+        ));
     }
 
     for (pattern, message) in DANGEROUS_PATTERNS {
@@ -140,7 +254,11 @@ pub fn validate_code_with_config(
         _ => {}
     }
 
-    ValidationOutput { valid: errors.is_empty(), errors, warnings }
+    ValidationOutput {
+        valid: errors.is_empty(),
+        errors,
+        warnings,
+    }
 }
 
 fn validate_python_imports(
@@ -216,7 +334,11 @@ pub fn validate_file_path(path: &str) -> std::result::Result<(), Vec<String>> {
     if path.contains("|") || path.contains(">") || path.contains("<") {
         errors.push("Path contains special characters".into());
     }
-    if errors.is_empty() { Ok(()) } else { Err(errors) }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 pub fn diagnose_error(error_msg: &str) -> Vec<String> {
@@ -226,23 +348,39 @@ pub fn diagnose_error(error_msg: &str) -> Vec<String> {
     if lower.contains("api key") || lower.contains("api_key") || lower.contains("apikey") {
         suggestions.push("Set the API key via `aibridge key set <provider> <key>` or set the corresponding environment variable.".into());
     }
-    if lower.contains("rate limit") || lower.contains("rate_limit") || lower.contains("too many requests") {
-        suggestions.push("You are being rate-limited. Wait a moment before retrying, or check your plan limits.".into());
+    if lower.contains("rate limit")
+        || lower.contains("rate_limit")
+        || lower.contains("too many requests")
+    {
+        suggestions.push(
+            "You are being rate-limited. Wait a moment before retrying, or check your plan limits."
+                .into(),
+        );
     }
     if lower.contains("timeout") || lower.contains("timed out") {
-        suggestions.push("The request timed out. Check your network connection or increase timeout settings.".into());
+        suggestions.push(
+            "The request timed out. Check your network connection or increase timeout settings."
+                .into(),
+        );
     }
     if lower.contains("auth") || lower.contains("unauthorized") || lower.contains("401") {
-        suggestions.push("Authentication failed. Verify the API key is correct and has not expired.".into());
+        suggestions.push(
+            "Authentication failed. Verify the API key is correct and has not expired.".into(),
+        );
     }
     if lower.contains("not found") || lower.contains("404") {
-        suggestions.push("The requested resource was not found. Check the model name or endpoint URL.".into());
+        suggestions.push(
+            "The requested resource was not found. Check the model name or endpoint URL.".into(),
+        );
     }
     if lower.contains("invalid model") || lower.contains("model not found") {
         suggestions.push("Use format 'provider:model-name' (e.g. 'openai:gpt-4o'). Run `aibridge providers` for available providers.".into());
     }
     if lower.contains("connection") || lower.contains("refused") || lower.contains("dns") {
-        suggestions.push("Network connection issue. Check your internet connection and firewall settings.".into());
+        suggestions.push(
+            "Network connection issue. Check your internet connection and firewall settings."
+                .into(),
+        );
     }
     if lower.contains("json") || lower.contains("parse") {
         suggestions.push("JSON serialization error. This may be a bug — please report it.".into());

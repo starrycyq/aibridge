@@ -54,10 +54,13 @@ impl KeyStore {
     }
 
     pub fn set(&mut self, provider: &str, api_key: &str, base_url: Option<&str>) {
-        self.keys.insert(provider.into(), KeyConfig {
-            api_key: api_key.into(),
-            base_url: base_url.map(|s| s.into()),
-        });
+        self.keys.insert(
+            provider.into(),
+            KeyConfig {
+                api_key: api_key.into(),
+                base_url: base_url.map(|s| s.into()),
+            },
+        );
         self.save();
     }
 
@@ -70,14 +73,21 @@ impl KeyStore {
     }
 
     pub fn list_masked(&self) -> HashMap<String, String> {
-        self.keys.iter().map(|(k, v)| {
-            let masked = if v.api_key.len() > 8 {
-                format!("{}...{}", &v.api_key[..6], &v.api_key[v.api_key.len()-4..])
-            } else {
-                "****".into()
-            };
-            (k.clone(), masked)
-        }).collect()
+        self.keys
+            .iter()
+            .map(|(k, v)| {
+                let masked = if v.api_key.len() > 8 {
+                    format!(
+                        "{}...{}",
+                        &v.api_key[..6],
+                        &v.api_key[v.api_key.len() - 4..]
+                    )
+                } else {
+                    "****".into()
+                };
+                (k.clone(), masked)
+            })
+            .collect()
     }
 
     pub fn remove(&mut self, provider: &str) {
@@ -206,7 +216,10 @@ mod tests {
             let ks = KeyStore::new(&dir.to_string_lossy());
             let cfg = ks.get("openai").unwrap();
             assert_eq!(cfg.api_key, "sk-test");
-            assert_eq!(cfg.base_url.as_deref(), Some("https://custom.openai.com/v1"));
+            assert_eq!(
+                cfg.base_url.as_deref(),
+                Some("https://custom.openai.com/v1")
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

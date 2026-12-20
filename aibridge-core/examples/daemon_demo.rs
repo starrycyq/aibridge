@@ -7,9 +7,7 @@ use aibridge_core::{Client, ClientMode};
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // 走 daemon 模式，禁用系统代理避免本地请求被劫持
-    let no_proxy = reqwest::Client::builder()
-        .no_proxy()
-        .build()?;
+    let no_proxy = reqwest::Client::builder().no_proxy().build()?;
 
     // 方式 1: 显式指定 daemon URL，禁用系统代理（本地 daemon 不该走代理）
     let client = Client::builder()
@@ -25,9 +23,15 @@ async fn main() -> anyhow::Result<()> {
     println!("\n[health] {}", resp.text().await?);
 
     // 列出 models
-    let resp = no_proxy.get("http://127.0.0.1:18923/v1/models").send().await?;
+    let resp = no_proxy
+        .get("http://127.0.0.1:18923/v1/models")
+        .send()
+        .await?;
     let body: serde_json::Value = serde_json::from_str(&resp.text().await?)?;
-    println!("\n[models] count = {}", body["data"].as_array().unwrap().len());
+    println!(
+        "\n[models] count = {}",
+        body["data"].as_array().unwrap().len()
+    );
 
     // 用 SDK Client 发 chat 请求（会走 daemon → provider）
     // 这里 key 是 sk-test 假的，所以预期会拿到 provider error
@@ -36,7 +40,10 @@ async fn main() -> anyhow::Result<()> {
         .chat_completions_create(
             "openai:gpt-4o",
             vec![aibridge_core::ChatMessage::user("hello")],
-            None, None, None, None,
+            None,
+            None,
+            None,
+            None,
         )
         .await;
 
@@ -51,7 +58,10 @@ async fn main() -> anyhow::Result<()> {
         .chat_completions_create_stream(
             "openai:gpt-4o",
             vec![aibridge_core::ChatMessage::user("hi")],
-            None, None, None, None,
+            None,
+            None,
+            None,
+            None,
         )
         .await;
 

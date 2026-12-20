@@ -89,7 +89,14 @@ impl SessionManager {
             .unwrap_or_else(|| Session::new(id))
     }
 
-    pub fn push(&mut self, id: &str, role: &str, content: &str, provider: Option<&str>, model: Option<&str>) -> Session {
+    pub fn push(
+        &mut self,
+        id: &str,
+        role: &str,
+        content: &str,
+        provider: Option<&str>,
+        model: Option<&str>,
+    ) -> Session {
         let mut session = self.load(id);
         let msg = SessionMessage {
             role: role.into(),
@@ -142,7 +149,13 @@ mod tests {
         let mut sm = SessionManager::new(&dir.to_string_lossy());
 
         sm.push("session-1", "user", "hello", Some("openai"), Some("gpt-4o"));
-        sm.push("session-1", "assistant", "hi there", Some("openai"), Some("gpt-4o"));
+        sm.push(
+            "session-1",
+            "assistant",
+            "hi there",
+            Some("openai"),
+            Some("gpt-4o"),
+        );
 
         let session = sm.load("session-1");
         assert_eq!(session.messages.len(), 2);
@@ -205,15 +218,13 @@ mod tests {
 
     #[test]
     fn test_trim_messages_under_limit() {
-        let msgs = vec![
-            SessionMessage {
-                role: "user".into(),
-                content: "hello".into(),
-                timestamp: "now".into(),
-                provider: None,
-                model: None,
-            },
-        ];
+        let msgs = vec![SessionMessage {
+            role: "user".into(),
+            content: "hello".into(),
+            timestamp: "now".into(),
+            provider: None,
+            model: None,
+        }];
         let result = trim_messages(&msgs);
         assert_eq!(result.len(), 1);
     }

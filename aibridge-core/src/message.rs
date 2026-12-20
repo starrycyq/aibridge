@@ -183,22 +183,57 @@ pub struct StreamingTranscriptionChunk {
 
 impl ChatMessage {
     pub fn system(content: &str) -> Self {
-        Self { role: "system".into(), content: Some(content.into()), name: None, tool_calls: None, tool_call_id: None, refusal: None }
+        Self {
+            role: "system".into(),
+            content: Some(content.into()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: None,
+            refusal: None,
+        }
     }
 
     pub fn user(content: &str) -> Self {
-        Self { role: "user".into(), content: Some(content.into()), name: None, tool_calls: None, tool_call_id: None, refusal: None }
+        Self {
+            role: "user".into(),
+            content: Some(content.into()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: None,
+            refusal: None,
+        }
     }
 
     pub fn assistant(content: &str) -> Self {
-        Self { role: "assistant".into(), content: Some(content.into()), name: None, tool_calls: None, tool_call_id: None, refusal: None }
+        Self {
+            role: "assistant".into(),
+            content: Some(content.into()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: None,
+            refusal: None,
+        }
     }
 
     pub fn tool_result(tool_call_id: &str, content: &str) -> Self {
-        Self { role: "tool".into(), content: Some(content.into()), name: None, tool_calls: None, tool_call_id: Some(tool_call_id.into()), refusal: None }
+        Self {
+            role: "tool".into(),
+            content: Some(content.into()),
+            name: None,
+            tool_calls: None,
+            tool_call_id: Some(tool_call_id.into()),
+            refusal: None,
+        }
     }
 
     pub fn tool_result_named(tool_call_id: &str, name: &str, content: &str) -> Self {
-        Self { role: "tool".into(), content: Some(content.into()), name: Some(name.into()), tool_calls: None, tool_call_id: Some(tool_call_id.into()), refusal: None }
+        Self {
+            role: "tool".into(),
+            content: Some(content.into()),
+            name: Some(name.into()),
+            tool_calls: None,
+            tool_call_id: Some(tool_call_id.into()),
+            refusal: None,
+        }
     }
 }

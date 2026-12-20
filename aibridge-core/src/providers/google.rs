@@ -13,13 +13,15 @@ pub struct GoogleProvider {
 
 impl GoogleProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: "google".into(),
-                env_var: "GOOGLE_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: "google".into(),
+            env_var: "GOOGLE_API_KEY".into(),
+        })?;
 
-        Ok(Self { _http: Client::new(), api_key })
+        Ok(Self {
+            _http: Client::new(),
+            api_key,
+        })
     }
 }
 
@@ -44,7 +46,9 @@ impl Provider for GoogleProvider {
             ..Default::default()
         };
         let gemini = super::gemini::GeminiProvider::new("google", gemini_config)?;
-        gemini.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        gemini
+            .chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn achat_completions_create(
@@ -56,7 +60,8 @@ impl Provider for GoogleProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -73,7 +78,9 @@ impl Provider for GoogleProvider {
             ..Default::default()
         };
         let gemini = super::gemini::GeminiProvider::new("google", gemini_config)?;
-        gemini.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        gemini
+            .chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn achat_completions_create_stream(
@@ -85,6 +92,7 @@ impl Provider for GoogleProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 }

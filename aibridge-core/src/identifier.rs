@@ -38,13 +38,25 @@ pub struct ParseResult {
 const MARKDOWN_CODE_BLOCK_PATTERN: &str = r"```(\w*)\s*\n([\s\S]*?)\n```";
 
 const IDENTIFIER_PATTERNS: &[(&str, &str)] = &[
-    ("backend", r#"<backend\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</backend>"#),
+    (
+        "backend",
+        r#"<backend\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</backend>"#,
+    ),
     ("backend", r"<backend>\s*([\s\S]*?)\s*</backend>"),
-    ("frontend", r#"<frontend\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</frontend>"#),
+    (
+        "frontend",
+        r#"<frontend\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</frontend>"#,
+    ),
     ("frontend", r"<frontend>\s*([\s\S]*?)\s*</frontend>"),
     ("patch", r"<patch>\s*([\s\S]*?)\s*</patch>"),
-    ("execute", r#"<execute\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</execute>"#),
-    ("run", r#"<run\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</run>"#),
+    (
+        "execute",
+        r#"<execute\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</execute>"#,
+    ),
+    (
+        "run",
+        r#"<run\s+lang\s*=\s*"(\w+)"\s*>\s*([\s\S]*?)\s*</run>"#,
+    ),
 ];
 
 const LANGUAGE_MAP: &[(&str, CodeBlockType)] = &[
@@ -113,7 +125,8 @@ pub fn parse_identifiers(text: &str) -> ParseResult {
                     if code_content.is_empty() {
                         continue;
                     }
-                    let bt = CodeBlockType::from_str(type_name).unwrap_or_else(|| CodeBlockType::Other((*type_name).to_string()));
+                    let bt = CodeBlockType::from_str(type_name)
+                        .unwrap_or_else(|| CodeBlockType::Other((*type_name).to_string()));
                     blocks.push(ParsedCodeBlock {
                         block_type: bt.clone(),
                         code: code_content,
@@ -132,11 +145,20 @@ pub fn parse_identifiers(text: &str) -> ParseResult {
 
     blocks.sort_by_key(|b| b.start_index);
 
-    ParseResult { blocks, has_executable, stop_reason }
+    ParseResult {
+        blocks,
+        has_executable,
+        stop_reason,
+    }
 }
 
 pub fn detect_executable_in_stream(accumulated: &str) -> Option<CodeBlockType> {
-    for (lang, bt) in &[("python", CodeBlockType::Backend), ("javascript", CodeBlockType::Backend), ("html", CodeBlockType::Frontend), ("css", CodeBlockType::Frontend)] {
+    for (lang, bt) in &[
+        ("python", CodeBlockType::Backend),
+        ("javascript", CodeBlockType::Backend),
+        ("html", CodeBlockType::Frontend),
+        ("css", CodeBlockType::Frontend),
+    ] {
         let open = format!("```{}", lang);
         if accumulated.contains(&open) {
             let count = accumulated.matches("```").count();

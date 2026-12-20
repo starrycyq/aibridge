@@ -7,7 +7,8 @@ use crate::error::{AiError, Result};
 use crate::message::{ChatMessage, FunctionSpec, Tool, ToolCall};
 
 pub type ToolFn = Arc<dyn Fn(Value) -> Result<Value> + Send + Sync>;
-pub type AsyncToolFn = Arc<dyn Fn(Value) -> futures::future::BoxFuture<'static, Result<Value>> + Send + Sync>;
+pub type AsyncToolFn =
+    Arc<dyn Fn(Value) -> futures::future::BoxFuture<'static, Result<Value>> + Send + Sync>;
 
 pub enum ToolFunc {
     Sync(ToolFn),
@@ -46,7 +47,11 @@ pub struct AllowAllPolicy;
 
 impl ToolPolicy for AllowAllPolicy {
     fn evaluate(&self, _ctx: &ToolPolicyContext) -> ToolPolicyDecision {
-        ToolPolicyDecision { allowed: true, reason: None, metadata: Value::Null }
+        ToolPolicyDecision {
+            allowed: true,
+            reason: None,
+            metadata: Value::Null,
+        }
     }
 }
 
@@ -54,7 +59,11 @@ pub struct DenyAllPolicy;
 
 impl ToolPolicy for DenyAllPolicy {
     fn evaluate(&self, _ctx: &ToolPolicyContext) -> ToolPolicyDecision {
-        ToolPolicyDecision { allowed: false, reason: Some("All tools denied by policy".into()), metadata: Value::Null }
+        ToolPolicyDecision {
+            allowed: false,
+            reason: Some("All tools denied by policy".into()),
+            metadata: Value::Null,
+        }
     }
 }
 
@@ -64,7 +73,9 @@ pub struct Tools {
 
 impl Tools {
     pub fn new() -> Self {
-        Self { registry: HashMap::new() }
+        Self {
+            registry: HashMap::new(),
+        }
     }
 
     pub fn register(&mut self, def: ToolDefinition) {
@@ -104,14 +115,17 @@ impl Tools {
     }
 
     pub fn to_openai_tools(&self) -> Vec<Tool> {
-        self.registry.values().map(|def| Tool {
-            tool_type: "function".into(),
-            function: FunctionSpec {
-                name: def.name.clone(),
-                description: def.description.clone(),
-                parameters: def.parameters.clone(),
-            },
-        }).collect()
+        self.registry
+            .values()
+            .map(|def| Tool {
+                tool_type: "function".into(),
+                function: FunctionSpec {
+                    name: def.name.clone(),
+                    description: def.description.clone(),
+                    parameters: def.parameters.clone(),
+                },
+            })
+            .collect()
     }
 
     pub fn execute(&self, tool_calls: &[ToolCall]) -> Vec<Result<(Value, ChatMessage)>> {
@@ -124,19 +138,26 @@ impl Tools {
     }
 
     fn execute_single(&self, tc: &ToolCall) -> Result<(Value, ChatMessage)> {
-        let def = self.registry.get(&tc.function.name)
+        let def = self
+            .registry
+            .get(&tc.function.name)
             .ok_or_else(|| AiError::Tool(format!("Tool '{}' not found", tc.function.name)))?;
 
-        let args: Value = serde_json::from_str(&tc.function.arguments)
-            .map_err(|e| AiError::Tool(format!("Invalid arguments for '{}': {}", tc.function.name, e)))?;
+        let args: Value = serde_json::from_str(&tc.function.arguments).map_err(|e| {
+            AiError::Tool(format!(
+                "Invalid arguments for '{}': {}",
+                tc.function.name, e
+            ))
+        })?;
 
         let result = match &def.func {
             ToolFunc::Sync(f) => f(args.clone())?,
-            ToolFunc::Async(_) => return Err(AiError::Tool("Use execute_async for async tools".into())),
+            ToolFunc::Async(_) => {
+                return Err(AiError::Tool("Use execute_async for async tools".into()))
+            }
         };
 
-        let content = serde_json::to_string(&result)
-            .unwrap_or_else(|_| result.to_string());
+        let content = serde_json::to_string(&result).unwrap_or_else(|_| result.to_string());
 
         let msg = ChatMessage::tool_result_named(&tc.id, &tc.function.name, &content);
 
@@ -144,19 +165,24 @@ impl Tools {
     }
 
     pub async fn execute_async(&self, tc: &ToolCall) -> Result<(Value, ChatMessage)> {
-        let def = self.registry.get(&tc.function.name)
+        let def = self
+            .registry
+            .get(&tc.function.name)
             .ok_or_else(|| AiError::Tool(format!("Tool '{}' not found", tc.function.name)))?;
 
-        let args: Value = serde_json::from_str(&tc.function.arguments)
-            .map_err(|e| AiError::Tool(format!("Invalid arguments for '{}': {}", tc.function.name, e)))?;
+        let args: Value = serde_json::from_str(&tc.function.arguments).map_err(|e| {
+            AiError::Tool(format!(
+                "Invalid arguments for '{}': {}",
+                tc.function.name, e
+            ))
+        })?;
 
         let result = match &def.func {
             ToolFunc::Sync(f) => f(args.clone())?,
             ToolFunc::Async(f) => f(args.clone()).await?,
         };
 
-        let content = serde_json::to_string(&result)
-            .unwrap_or_else(|_| result.to_string());
+        let content = serde_json::to_string(&result).unwrap_or_else(|_| result.to_string());
 
         let msg = ChatMessage::tool_result_named(&tc.id, &tc.function.name, &content);
 
@@ -172,35 +198,41 @@ impl Tools {
         let mut results = Vec::new();
         for tc in tool_calls {
             if let Some(p) = policy {
-                let ctx = policy_ctx.map(|c| ToolPolicyContext {
-                    tool_name: tc.function.name.clone(),
-                    arguments: serde_json::from_str(&tc.function.arguments).unwrap_or(Value::Null),
-                    ..ToolPolicyContext {
-                        agent_name: c.agent_name.clone(),
+                let ctx = policy_ctx
+                    .map(|c| ToolPolicyContext {
                         tool_name: tc.function.name.clone(),
-                        arguments: serde_json::from_str(&tc.function.arguments).unwrap_or(Value::Null),
-                        run_name: c.run_name.clone(),
-                        trace_id: c.trace_id.clone(),
-                        group_id: c.group_id.clone(),
-                        tags: c.tags.clone(),
-                        metadata: c.metadata.clone(),
-                    }
-                }).unwrap_or(ToolPolicyContext {
-                    agent_name: String::new(),
-                    tool_name: tc.function.name.clone(),
-                    arguments: serde_json::from_str(&tc.function.arguments).unwrap_or(Value::Null),
-                    run_name: None,
-                    trace_id: None,
-                    group_id: None,
-                    tags: vec![],
-                    metadata: Value::Null,
-                });
+                        arguments: serde_json::from_str(&tc.function.arguments)
+                            .unwrap_or(Value::Null),
+                        ..ToolPolicyContext {
+                            agent_name: c.agent_name.clone(),
+                            tool_name: tc.function.name.clone(),
+                            arguments: serde_json::from_str(&tc.function.arguments)
+                                .unwrap_or(Value::Null),
+                            run_name: c.run_name.clone(),
+                            trace_id: c.trace_id.clone(),
+                            group_id: c.group_id.clone(),
+                            tags: c.tags.clone(),
+                            metadata: c.metadata.clone(),
+                        }
+                    })
+                    .unwrap_or(ToolPolicyContext {
+                        agent_name: String::new(),
+                        tool_name: tc.function.name.clone(),
+                        arguments: serde_json::from_str(&tc.function.arguments)
+                            .unwrap_or(Value::Null),
+                        run_name: None,
+                        trace_id: None,
+                        group_id: None,
+                        tags: vec![],
+                        metadata: Value::Null,
+                    });
 
                 let decision = p.evaluate(&ctx);
                 if !decision.allowed {
                     let reason = decision.reason.unwrap_or_else(|| "Denied by policy".into());
                     let result = Value::String(format!("Tool call denied: {}", reason));
-                    let msg = ChatMessage::tool_result(&tc.id, &format!(r#"{{"error":"{reason}"}}"#));
+                    let msg =
+                        ChatMessage::tool_result(&tc.id, &format!(r#"{{"error":"{reason}"}}"#));
                     results.push(Ok((result, msg)));
                     continue;
                 }

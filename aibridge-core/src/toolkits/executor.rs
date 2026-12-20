@@ -37,7 +37,9 @@ pub struct Executor {
 
 impl Executor {
     pub fn new() -> Self {
-        Self { config: ExecutorConfig::default() }
+        Self {
+            config: ExecutorConfig::default(),
+        }
     }
 
     pub fn with_config(config: ExecutorConfig) -> Self {
@@ -74,7 +76,9 @@ impl Executor {
                     self.exec(code, "/bin/bash", &["-c"])
                 }
             }
-            "sql" => Err(AiError::Tool("SQL execution requires database connection, not supported yet".into())),
+            "sql" => Err(AiError::Tool(
+                "SQL execution requires database connection, not supported yet".into(),
+            )),
             _ => Err(AiError::Tool(format!("Unsupported language: {}", language))),
         }
     }
@@ -94,10 +98,12 @@ impl Executor {
             cmd.env(k, v);
         }
 
-        let child = cmd.spawn()
+        let child = cmd
+            .spawn()
             .map_err(|e| AiError::Tool(format!("Failed to spawn process: {}", e)))?;
 
-        let output = child.wait_with_output()
+        let output = child
+            .wait_with_output()
             .map_err(|e| AiError::Tool(format!("Failed to wait for process: {}", e)))?;
 
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -140,21 +146,32 @@ impl Executor {
         if Command::new("tsx").arg("--version").output().is_ok() {
             return Ok("tsx".into());
         }
-        if Command::new("npx").arg("tsx").arg("--version").output().is_ok() {
+        if Command::new("npx")
+            .arg("tsx")
+            .arg("--version")
+            .output()
+            .is_ok()
+        {
             return Ok("npx tsx".into());
         }
-        Err(AiError::Tool("tsx not found. Install: npm install -g tsx".into()))
+        Err(AiError::Tool(
+            "tsx not found. Install: npm install -g tsx".into(),
+        ))
     }
 }
 
 impl Default for Executor {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 pub struct NoopExecutor;
 
 impl NoopExecutor {
-    pub fn new() -> Self { Self }
+    pub fn new() -> Self {
+        Self
+    }
 
     pub fn execute(&self, code: &str, _language: &str) -> Result<ExecutionOutput> {
         Ok(ExecutionOutput {
@@ -168,7 +185,9 @@ impl NoopExecutor {
 }
 
 impl Default for NoopExecutor {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[cfg(test)]

@@ -1,18 +1,18 @@
+pub mod agents;
 pub mod client;
 pub mod error;
+pub mod identifier;
 pub mod message;
 pub mod provider;
 pub mod providers;
-pub mod tools;
-pub mod agents;
 pub mod toolkits;
+pub mod tools;
 pub mod tracing;
-pub mod identifier;
 
 pub use client::{Client, ClientBuilder, ClientMode, DaemonEndpoint};
 pub use error::{AiError, Result};
 pub use message::*;
-pub use provider::{Provider, ProviderConfig, ProviderFactory, AudioProvider};
+pub use provider::{AudioProvider, Provider, ProviderConfig, ProviderFactory};
 pub use tools::Tools;
 
 use std::ffi::{CStr, CString};
@@ -27,7 +27,9 @@ pub extern "C" fn aibridge_client_new() -> *mut Client {
 #[no_mangle]
 pub unsafe extern "C" fn aibridge_client_free(ptr: *mut Client) {
     if !ptr.is_null() {
-        unsafe { drop(Box::from_raw(ptr)); }
+        unsafe {
+            drop(Box::from_raw(ptr));
+        }
     }
 }
 
@@ -44,11 +46,16 @@ pub unsafe extern "C" fn aibridge_chat(
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         let response = rt.block_on(async {
-            client.chat_completions_create(
-                model,
-                vec![ChatMessage::user(message)],
-                None, None, None, None,
-            ).await
+            client
+                .chat_completions_create(
+                    model,
+                    vec![ChatMessage::user(message)],
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .await
         });
 
         match response {
@@ -59,14 +66,18 @@ pub unsafe extern "C" fn aibridge_chat(
 
     match result {
         Ok(json) => CString::new(json).unwrap_or_default().into_raw(),
-        Err(_) => CString::new("{\"error\": \"panic\"}").unwrap_or_default().into_raw(),
+        Err(_) => CString::new("{\"error\": \"panic\"}")
+            .unwrap_or_default()
+            .into_raw(),
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn aibridge_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {
-        unsafe { drop(CString::from_raw(ptr)); }
+        unsafe {
+            drop(CString::from_raw(ptr));
+        }
     }
 }
 
@@ -278,7 +289,9 @@ mod tests {
 
     #[test]
     fn test_invalid_model_format() {
-        let err = AiError::InvalidModelFormat { model: "bad".into() };
+        let err = AiError::InvalidModelFormat {
+            model: "bad".into(),
+        };
         let msg = format!("{}", err);
         assert!(msg.contains("bad"));
     }
@@ -314,7 +327,17 @@ mod tests {
     #[test]
     fn test_supported_providers_contains_all() {
         let providers = Client::supported_providers();
-        for name in &["openai", "anthropic", "gemini", "cohere", "mistral", "deepgram", "aws-bedrock", "deepseek", "groq"] {
+        for name in &[
+            "openai",
+            "anthropic",
+            "gemini",
+            "cohere",
+            "mistral",
+            "deepgram",
+            "aws-bedrock",
+            "deepseek",
+            "groq",
+        ] {
             assert!(providers.contains(name), "Missing provider: {}", name);
         }
     }
@@ -329,7 +352,10 @@ mod tests {
 
     #[test]
     fn test_provider_base_urls() {
-        let urls: Vec<&str> = providers::PROVIDER_BASE_URLS.iter().map(|(k, _)| *k).collect();
+        let urls: Vec<&str> = providers::PROVIDER_BASE_URLS
+            .iter()
+            .map(|(k, _)| *k)
+            .collect();
         assert!(urls.contains(&"openai"));
         assert!(urls.contains(&"cohere"));
         assert!(urls.contains(&"mistral"));
@@ -475,12 +501,9 @@ mod tests {
     #[test]
     fn test_tools_get() {
         let mut tools = Tools::new();
-        tools.register_sync(
-            "my_tool",
-            "desc",
-            serde_json::json!({}),
-            |_| Ok(serde_json::Value::Null),
-        );
+        tools.register_sync("my_tool", "desc", serde_json::json!({}), |_| {
+            Ok(serde_json::Value::Null)
+        });
         let def = tools.get("my_tool");
         assert!(def.is_some());
         assert_eq!(def.unwrap().name, "my_tool");
@@ -491,12 +514,9 @@ mod tests {
     #[test]
     fn test_tools_execute_with_policy_allowed() {
         let mut tools = Tools::new();
-        tools.register_sync(
-            "safe_tool",
-            "Safe",
-            serde_json::json!({}),
-            |_| Ok(serde_json::json!({"ok": true})),
-        );
+        tools.register_sync("safe_tool", "Safe", serde_json::json!({}), |_| {
+            Ok(serde_json::json!({"ok": true}))
+        });
 
         let policy = crate::tools::AllowAllPolicy;
         let tcs = vec![ToolCall {
@@ -515,12 +535,9 @@ mod tests {
     #[test]
     fn test_tools_execute_with_policy_denied() {
         let mut tools = Tools::new();
-        tools.register_sync(
-            "unsafe_tool",
-            "Unsafe",
-            serde_json::json!({}),
-            |_| Ok(serde_json::json!({"done": true})),
-        );
+        tools.register_sync("unsafe_tool", "Unsafe", serde_json::json!({}), |_| {
+            Ok(serde_json::json!({"done": true}))
+        });
 
         let policy = crate::tools::DenyAllPolicy;
         let tcs = vec![ToolCall {
@@ -630,7 +647,10 @@ mod tests {
         assert!(list.is_empty());
 
         // Save
-        store.save("thread-1", "agent-1", b"state-data".to_vec()).await.unwrap();
+        store
+            .save("thread-1", "agent-1", b"state-data".to_vec())
+            .await
+            .unwrap();
 
         // Load
         let loaded = store.load("thread-1").await.unwrap();
@@ -667,8 +687,8 @@ mod tests {
     #[tokio::test]
     async fn test_in_memory_artifact_store() {
         use crate::agents::artifact_store::ArtifactStore;
-        use crate::agents::InMemoryArtifactStore;
         use crate::agents::Artifact;
+        use crate::agents::InMemoryArtifactStore;
 
         let store = InMemoryArtifactStore::new();
 
@@ -834,7 +854,7 @@ mod tests {
     // === Agents Policy Tests ===
     #[test]
     fn test_agent_allow_all_policy() {
-        use crate::agents::policies::{AllowAllToolPolicy, ToolPolicyContext, ToolPolicy};
+        use crate::agents::policies::{AllowAllToolPolicy, ToolPolicy, ToolPolicyContext};
 
         let policy = AllowAllToolPolicy;
         let ctx = ToolPolicyContext {
@@ -854,7 +874,7 @@ mod tests {
 
     #[test]
     fn test_agent_deny_all_policy() {
-        use crate::agents::policies::{DenyAllToolPolicy, ToolPolicyContext, ToolPolicy};
+        use crate::agents::policies::{DenyAllToolPolicy, ToolPolicy, ToolPolicyContext};
 
         let policy = DenyAllToolPolicy;
         let ctx = ToolPolicyContext {
@@ -874,7 +894,7 @@ mod tests {
 
     #[test]
     fn test_require_approval_policy() {
-        use crate::agents::policies::{RequireApprovalPolicy, ToolPolicyContext, ToolPolicy};
+        use crate::agents::policies::{RequireApprovalPolicy, ToolPolicy, ToolPolicyContext};
 
         let policy = RequireApprovalPolicy;
         let ctx = ToolPolicyContext {
@@ -890,7 +910,10 @@ mod tests {
         };
         let decision = policy.evaluate(&ctx);
         assert!(!decision.allowed);
-        assert!(decision.reason.unwrap_or_default().contains("manual approval"));
+        assert!(decision
+            .reason
+            .unwrap_or_default()
+            .contains("manual approval"));
     }
 
     // === Agent Utils Tests ===
@@ -980,7 +1003,7 @@ mod tests {
 
     #[test]
     fn test_active_run_context_set_and_get() {
-        use crate::agents::{set_active_run_context, get_active_run_context, ActiveRunContext};
+        use crate::agents::{get_active_run_context, set_active_run_context, ActiveRunContext};
         let ctx = ActiveRunContext::new("test-agent");
         set_active_run_context(ctx);
 

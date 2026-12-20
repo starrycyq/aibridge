@@ -1,5 +1,3 @@
-
-
 use aibridge_core::agents::utils::merge_tags;
 
 // ─── Bug 1: base 内部重复未被去重 ───────────────────────────────
@@ -67,7 +65,11 @@ fn merge_tags_overlap_between_base_and_additional() {
     let base = vec!["shared".to_string(), "only_base".to_string()];
     let additional = vec!["shared".to_string(), "only_add".to_string()];
     let result = merge_tags(base, additional);
-    let expected = vec!["shared".to_string(), "only_base".to_string(), "only_add".to_string()];
+    let expected = vec![
+        "shared".to_string(),
+        "only_base".to_string(),
+        "only_add".to_string(),
+    ];
     assert_eq!(result, expected);
 }
 
@@ -78,7 +80,12 @@ fn merge_tags_no_overlap() {
     let base = vec!["a".to_string(), "b".to_string()];
     let additional = vec!["c".to_string(), "d".to_string()];
     let result = merge_tags(base, additional);
-    let expected = vec!["a".to_string(), "b".to_string(), "c".to_string(), "d".to_string()];
+    let expected = vec![
+        "a".to_string(),
+        "b".to_string(),
+        "c".to_string(),
+        "d".to_string(),
+    ];
     assert_eq!(result, expected);
 }
 
@@ -127,5 +134,9 @@ fn merge_tags_many_duplicates_stable() {
     let result = merge_tags(base, additional);
     let expected_count: i64 = 1;
     let actual_count = result.iter().filter(|t| t.as_str() == "x").count() as i64;
-    assert_eq!(actual_count, expected_count, "1000 个重复 tag 合并后应只剩 1 个，实际 {} 个", actual_count);
+    assert_eq!(
+        actual_count, expected_count,
+        "1000 个重复 tag 合并后应只剩 1 个，实际 {} 个",
+        actual_count
+    );
 }

@@ -18,7 +18,9 @@ pub struct InMemoryTraceSink {
 
 impl InMemoryTraceSink {
     pub fn new() -> Self {
-        Self { events: Arc::new(RwLock::new(Vec::new())) }
+        Self {
+            events: Arc::new(RwLock::new(Vec::new())),
+        }
     }
 
     pub async fn events(&self) -> Vec<TraceEvent> {
@@ -43,7 +45,8 @@ pub struct ConsoleTraceSink;
 #[async_trait]
 impl TraceSink for ConsoleTraceSink {
     async fn emit(&self, event: TraceEvent) -> Result<()> {
-        println!("[TRACE] {} | {} | {}",
+        println!(
+            "[TRACE] {} | {} | {}",
             event.event_type,
             event.agent_name,
             serde_json::to_string(&event.data).unwrap_or_default()
@@ -62,7 +65,9 @@ pub struct FileTraceSink {
 
 impl FileTraceSink {
     pub fn new(path: &str) -> Self {
-        Self { path: std::path::PathBuf::from(path) }
+        Self {
+            path: std::path::PathBuf::from(path),
+        }
     }
 }
 
@@ -76,7 +81,8 @@ impl TraceSink for FileTraceSink {
             .open(&self.path)
             .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))?;
-        tokio::io::AsyncWriteExt::write_all(&mut file, format!("{}\n", line).as_bytes()).await
+        tokio::io::AsyncWriteExt::write_all(&mut file, format!("{}\n", line).as_bytes())
+            .await
             .map_err(|e| crate::error::AiError::Tracing(e.to_string()))
     }
 

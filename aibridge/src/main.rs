@@ -5,7 +5,10 @@ use clap::{Parser, Subcommand};
 use aibridge_core::message::ChatMessage;
 
 #[derive(Parser)]
-#[command(name = "aibridge", about = "Unified LLM client — 30+ providers, CLI, daemon, library")]
+#[command(
+    name = "aibridge",
+    about = "Unified LLM client — 30+ providers, CLI, daemon, library"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -126,7 +129,11 @@ fn daemon_url(port: u16) -> String {
 
 fn find_daemon_port() -> Option<u16> {
     let port_file = default_data_dir().join("port");
-    std::fs::read_to_string(&port_file).ok()?.trim().parse().ok()
+    std::fs::read_to_string(&port_file)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// CLI 默认走 daemon：key 在 keys.json 里，代码/agent 不需要碰 key。
@@ -258,8 +265,7 @@ async fn build_context() -> CtxInfo {
                         "aibridge chat -m {}:{} \"问题\"",
                         first.provider, first.default_model
                     );
-                    info.http_endpoint =
-                        Some(format!("POST {}/v1/chat/completions", url));
+                    info.http_endpoint = Some(format!("POST {}/v1/chat/completions", url));
                 }
                 return info;
             }
@@ -272,13 +278,7 @@ async fn build_context() -> CtxInfo {
     let keys: Vec<(String, String, Option<String>)> = ks
         .list_masked()
         .into_iter()
-        .map(|(p, masked)| {
-            (
-                p,
-                masked,
-                ks.get(&p).and_then(|c| c.base_url.clone()),
-            )
-        })
+        .map(|(p, masked)| (p, masked, ks.get(&p).and_then(|c| c.base_url.clone())))
         .collect();
     ctx_from_keys(&keys)
 }
@@ -292,7 +292,16 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Chat { model, message, system, temperature, max_tokens, stream, json, direct } => {
+        Commands::Chat {
+            model,
+            message,
+            system,
+            temperature,
+            max_tokens,
+            stream,
+            json,
+            direct,
+        } => {
             let client = build_client(direct);
             if !direct {
                 if let Err(msg) = check_daemon(&client).await {
@@ -307,7 +316,16 @@ async fn main() -> anyhow::Result<()> {
             messages.push(ChatMessage::user(&message));
 
             if stream {
-                let mut s = client.chat_completions_create_stream(&model, messages, None, temperature, max_tokens, None).await?;
+                let mut s = client
+                    .chat_completions_create_stream(
+                        &model,
+                        messages,
+                        None,
+                        temperature,
+                        max_tokens,
+                        None,
+                    )
+                    .await?;
                 use futures::StreamExt;
                 while let Some(chunk) = s.next().await {
                     match chunk {
@@ -323,7 +341,9 @@ async fn main() -> anyhow::Result<()> {
                 }
                 println!();
             } else {
-                let response = client.chat_completions_create(&model, messages, None, temperature, max_tokens, None).await?;
+                let response = client
+                    .chat_completions_create(&model, messages, None, temperature, max_tokens, None)
+                    .await?;
                 if json {
                     println!("{}", serde_json::to_string_pretty(&response)?);
                 } else if let Some(choice) = response.choices.first() {
@@ -331,14 +351,23 @@ async fn main() -> anyhow::Result<()> {
                         println!("{}", content);
                     }
                     if let Some(usage) = &response.usage {
-                        eprintln!("\n--- Tokens: {} prompt, {} completion, {} total ---",
-                            usage.prompt_tokens.unwrap_or(0), usage.completion_tokens.unwrap_or(0), usage.total_tokens.unwrap_or(0));
+                        eprintln!(
+                            "\n--- Tokens: {} prompt, {} completion, {} total ---",
+                            usage.prompt_tokens.unwrap_or(0),
+                            usage.completion_tokens.unwrap_or(0),
+                            usage.total_tokens.unwrap_or(0)
+                        );
                     }
                 }
             }
         }
 
-        Commands::Stream { model, message, system, direct } => {
+        Commands::Stream {
+            model,
+            message,
+            system,
+            direct,
+        } => {
             let client = build_client(direct);
             if !direct {
                 if let Err(msg) = check_daemon(&client).await {
@@ -351,11 +380,19 @@ async fn main() -> anyhow::Result<()> {
                 messages.push(ChatMessage::system(&sys));
             }
             messages.push(ChatMessage::user(&message));
-            let mut s = client.chat_completions_create_stream(&model, messages, None, None, None, None).await?;
+            let mut s = client
+                .chat_completions_create_stream(&model, messages, None, None, None, None)
+                .await?;
             use futures::StreamExt;
             while let Some(chunk) = s.next().await {
                 match chunk {
-                    Ok(chunk) => for choice in chunk.choices { if let Some(content) = choice.delta.content { print!("{}", content); } }
+                    Ok(chunk) => {
+                        for choice in chunk.choices {
+                            if let Some(content) = choice.delta.content {
+                                print!("{}", content);
+                            }
+                        }
+                    }
                     Err(e) => eprintln!("\nError: {}", e),
                 }
             }
@@ -367,15 +404,30 @@ async fn main() -> anyhow::Result<()> {
             println!("{:<20} {:<30} {}", "Provider", "Env Variable", "Type");
             println!("{:-<20} {:-<30} {:-<10}", "", "", "");
             for (key, env_var) in aibridge_core::providers::PROVIDER_ENV_MAP {
-                let provider_type = if *env_var == "AWS_ACCESS_KEY_ID" { "native" }
-                    else if ["anthropic","gemini","cohere","mistral","deepgram"].contains(key) { "native" }
-                    else { "openai-compat" };
-                let env_display = if env_var.is_empty() { "(none)" } else { env_var };
+                let provider_type = if *env_var == "AWS_ACCESS_KEY_ID" {
+                    "native"
+                } else if ["anthropic", "gemini", "cohere", "mistral", "deepgram"].contains(key) {
+                    "native"
+                } else {
+                    "openai-compat"
+                };
+                let env_display = if env_var.is_empty() {
+                    "(none)"
+                } else {
+                    env_var
+                };
                 println!("{:<20} {:<30} {}", key, env_display, provider_type);
             }
         }
 
-        Commands::Run { name, model, instructions, input, max_turns, direct } => {
+        Commands::Run {
+            name,
+            model,
+            instructions,
+            input,
+            max_turns,
+            direct,
+        } => {
             let agent = aibridge_core::agents::Agent::new(&name, &model, &instructions);
             let mut client = build_client(direct);
             if !direct {
@@ -384,18 +436,49 @@ async fn main() -> anyhow::Result<()> {
                     std::process::exit(1);
                 }
             }
-            let result = aibridge_core::agents::Runner::run(agent, &input, Some(&mut client), Some(max_turns), None, None, None, None, None).await?;
-            if let Some(output) = result.final_output { println!("{}", output); }
-            if !result.tool_events.is_empty() { eprintln!("\n--- Tool events: {} ---", result.tool_events.len()); }
+            let result = aibridge_core::agents::Runner::run(
+                agent,
+                &input,
+                Some(&mut client),
+                Some(max_turns),
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .await?;
+            if let Some(output) = result.final_output {
+                println!("{}", output);
+            }
+            if !result.tool_events.is_empty() {
+                eprintln!("\n--- Tool events: {} ---", result.tool_events.len());
+            }
         }
 
-        Commands::Transcribe { model, file, language } => {
+        Commands::Transcribe {
+            model,
+            file,
+            language,
+        } => {
             let client = aibridge_core::Client::new();
             let audio_data = tokio::fs::read(&file).await?;
             let filename = file.file_name().and_then(|s| s.to_str());
-            let result = client.transcriptions_create(&model, audio_data, filename, language.as_deref(), None, None, None).await?;
+            let result = client
+                .transcriptions_create(
+                    &model,
+                    audio_data,
+                    filename,
+                    language.as_deref(),
+                    None,
+                    None,
+                    None,
+                )
+                .await?;
             println!("{}", result.text);
-            if let Some(confidence) = result.confidence { eprintln!("Confidence: {:.2}", confidence); }
+            if let Some(confidence) = result.confidence {
+                eprintln!("Confidence: {:.2}", confidence);
+            }
         }
 
         Commands::Serve { port } => {
@@ -408,31 +491,59 @@ async fn main() -> anyhow::Result<()> {
                     use tokio::io::{AsyncReadExt, AsyncWriteExt};
                     let mut stream = stream;
                     let mut buf = vec![0u8; 8192];
-                    if stream.read(&mut buf).await.is_err() { return; }
+                    if stream.read(&mut buf).await.is_err() {
+                        return;
+                    }
                     let request = String::from_utf8_lossy(&buf);
                     if request.starts_with("POST /v1/chat/completions") {
                         if let Some(body) = request.split("\r\n\r\n").nth(1) {
-                            if let Ok(completion_req) = serde_json::from_str::<serde_json::Value>(body.trim_end_matches(char::from(0))) {
-                                let model = completion_req.get("model").and_then(|m| m.as_str()).unwrap_or("openai:gpt-4o");
-                                let messages: Vec<ChatMessage> = completion_req.get("messages").and_then(|m| serde_json::from_value(m.clone()).ok()).unwrap_or_default();
-                                let stream_req = completion_req.get("stream").and_then(|s| s.as_bool()).unwrap_or(false);
+                            if let Ok(completion_req) = serde_json::from_str::<serde_json::Value>(
+                                body.trim_end_matches(char::from(0)),
+                            ) {
+                                let model = completion_req
+                                    .get("model")
+                                    .and_then(|m| m.as_str())
+                                    .unwrap_or("openai:gpt-4o");
+                                let messages: Vec<ChatMessage> = completion_req
+                                    .get("messages")
+                                    .and_then(|m| serde_json::from_value(m.clone()).ok())
+                                    .unwrap_or_default();
+                                let stream_req = completion_req
+                                    .get("stream")
+                                    .and_then(|s| s.as_bool())
+                                    .unwrap_or(false);
                                 let client = aibridge_core::Client::new();
                                 if stream_req {
                                     let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n").await;
-                                    if let Ok(mut s) = client.chat_completions_create_stream(model, messages, None, None, None, None).await {
+                                    if let Ok(mut s) = client
+                                        .chat_completions_create_stream(
+                                            model, messages, None, None, None, None,
+                                        )
+                                        .await
+                                    {
                                         use futures::StreamExt;
                                         while let Some(chunk) = s.next().await {
                                             if let Ok(chunk) = chunk {
-                                                let line = format!("data: {}\n\n", serde_json::to_string(&chunk).unwrap_or_default());
+                                                let line = format!(
+                                                    "data: {}\n\n",
+                                                    serde_json::to_string(&chunk)
+                                                        .unwrap_or_default()
+                                                );
                                                 let _ = stream.write_all(line.as_bytes()).await;
                                             }
                                         }
                                         let _ = stream.write_all(b"data: [DONE]\n\n").await;
                                     }
                                 } else {
-                                    match client.chat_completions_create(model, messages, None, None, None, None).await {
+                                    match client
+                                        .chat_completions_create(
+                                            model, messages, None, None, None, None,
+                                        )
+                                        .await
+                                    {
                                         Ok(response) => {
-                                            let body = serde_json::to_string(&response).unwrap_or_default();
+                                            let body = serde_json::to_string(&response)
+                                                .unwrap_or_default();
                                             let _ = stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}", body.len(), body).as_bytes()).await;
                                         }
                                         Err(e) => {
@@ -455,53 +566,72 @@ async fn main() -> anyhow::Result<()> {
                 let dd = data_dir.unwrap_or_else(default_data_dir);
                 std::fs::create_dir_all(&dd)?;
                 let key_store = std::sync::Arc::new(tokio::sync::Mutex::new(
-                    aibridged::key_store::KeyStore::new(&dd.to_string_lossy())
+                    aibridged::key_store::KeyStore::new(&dd.to_string_lossy()),
                 ));
                 let sessions = std::sync::Arc::new(tokio::sync::Mutex::new(
-                    aibridged::session::SessionManager::new(&dd.to_string_lossy())
+                    aibridged::session::SessionManager::new(&dd.to_string_lossy()),
                 ));
                 let daemon = aibridged::server::Daemon::new(key_store, sessions, dd);
                 daemon.run(port).await?;
             }
-            DaemonAction::Status => {
-                match find_daemon_port() {
-                    Some(port) => {
-                        let client = reqwest::Client::new();
-                        match client.get(&format!("{}/health", daemon_url(port))).timeout(std::time::Duration::from_secs(3)).send().await {
-                            Ok(resp) => {
-                                let body: serde_json::Value = resp.json().await.unwrap_or_default();
-                                println!("Daemon running: {}", serde_json::to_string_pretty(&body).unwrap_or_default());
-                            }
-                            Err(e) => println!("Daemon not responding: {}", e),
+            DaemonAction::Status => match find_daemon_port() {
+                Some(port) => {
+                    let client = reqwest::Client::new();
+                    match client
+                        .get(&format!("{}/health", daemon_url(port)))
+                        .timeout(std::time::Duration::from_secs(3))
+                        .send()
+                        .await
+                    {
+                        Ok(resp) => {
+                            let body: serde_json::Value = resp.json().await.unwrap_or_default();
+                            println!(
+                                "Daemon running: {}",
+                                serde_json::to_string_pretty(&body).unwrap_or_default()
+                            );
                         }
+                        Err(e) => println!("Daemon not responding: {}", e),
                     }
-                    None => println!("Daemon not running"),
                 }
-            }
-            DaemonAction::Stop => {
-                match find_daemon_port() {
-                    Some(port) => {
-                        let client = reqwest::Client::new();
-                        match client.post(&format!("{}/stop", daemon_url(port))).timeout(std::time::Duration::from_secs(5)).send().await {
-                            Ok(_) => println!("Daemon stopped"),
-                            Err(e) => eprintln!("Failed: {}", e),
-                        }
-                        let _ = std::fs::remove_file(default_data_dir().join("port"));
+                None => println!("Daemon not running"),
+            },
+            DaemonAction::Stop => match find_daemon_port() {
+                Some(port) => {
+                    let client = reqwest::Client::new();
+                    match client
+                        .post(&format!("{}/stop", daemon_url(port)))
+                        .timeout(std::time::Duration::from_secs(5))
+                        .send()
+                        .await
+                    {
+                        Ok(_) => println!("Daemon stopped"),
+                        Err(e) => eprintln!("Failed: {}", e),
                     }
-                    None => println!("Daemon not running"),
+                    let _ = std::fs::remove_file(default_data_dir().join("port"));
                 }
-            }
+                None => println!("Daemon not running"),
+            },
         },
 
         Commands::Key { action } => match action {
-            KeyAction::Set { provider, key, base_url, daemon } => {
+            KeyAction::Set {
+                provider,
+                key,
+                base_url,
+                daemon,
+            } => {
                 if let Some(port) = daemon.or_else(find_daemon_port) {
                     let client = reqwest::Client::new();
                     let mut payload = serde_json::json!({"provider": provider, "key": key});
                     if let Some(url) = base_url {
                         payload["base_url"] = serde_json::json!(url);
                     }
-                    match client.post(&format!("{}/keys", daemon_url(port))).json(&payload).send().await {
+                    match client
+                        .post(&format!("{}/keys", daemon_url(port)))
+                        .json(&payload)
+                        .send()
+                        .await
+                    {
                         Ok(_) => println!("Key set for '{}' via daemon", provider),
                         Err(e) => eprintln!("Failed: {}", e),
                     }
@@ -544,7 +674,12 @@ async fn main() -> anyhow::Result<()> {
             KeyAction::List { daemon } => {
                 if let Some(port) = daemon.or_else(find_daemon_port) {
                     let client = reqwest::Client::new();
-                    match client.get(&format!("{}/keys", daemon_url(port))).timeout(std::time::Duration::from_secs(3)).send().await {
+                    match client
+                        .get(&format!("{}/keys", daemon_url(port)))
+                        .timeout(std::time::Duration::from_secs(3))
+                        .send()
+                        .await
+                    {
                         Ok(resp) => {
                             let body: serde_json::Value = resp.json().await.unwrap_or_default();
                             if let Some(keys) = body["keys"].as_object() {
@@ -556,7 +691,8 @@ async fn main() -> anyhow::Result<()> {
                         Err(e) => eprintln!("Failed: {}", e),
                     }
                 } else {
-                    let ks = aibridged::key_store::KeyStore::new(&default_data_dir().to_string_lossy());
+                    let ks =
+                        aibridged::key_store::KeyStore::new(&default_data_dir().to_string_lossy());
                     let keys = ks.list_masked();
                     if keys.is_empty() {
                         println!("No keys configured.");
@@ -578,19 +714,29 @@ async fn main() -> anyhow::Result<()> {
                     println!("# aibridge: no daemon running and no keys configured");
                 }
                 if let Some(url) = &info.daemon_url {
-                    println!("export AIBRIDGE_DAEMON_URL=\"{}\"", url.replace('"', "\\\""));
+                    println!(
+                        "export AIBRIDGE_DAEMON_URL=\"{}\"",
+                        url.replace('"', "\\\"")
+                    );
                 }
                 if !info.providers.is_empty() {
-                    let names: Vec<&str> = info.providers.iter().map(|p| p.provider.as_str()).collect();
+                    let names: Vec<&str> =
+                        info.providers.iter().map(|p| p.provider.as_str()).collect();
                     println!("export AIBRIDGE_PROVIDERS=\"{}\"", names.join(" "));
                 }
                 if let Some(dm) = &info.default_model {
-                    println!("export AIBRIDGE_DEFAULT_MODEL=\"{}\"", dm.replace('"', "\\\""));
+                    println!(
+                        "export AIBRIDGE_DEFAULT_MODEL=\"{}\"",
+                        dm.replace('"', "\\\"")
+                    );
                 }
             } else {
-                println!("{}", serde_json::to_string_pretty(&info).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&info).unwrap_or_default()
+                );
             }
-        },
+        }
     }
 
     Ok(())
@@ -603,7 +749,11 @@ mod tests {
     #[test]
     fn test_ctx_from_keys_maps_provider_fields() {
         let keys = vec![
-            ("agnes".to_string(), "agnes...flash".to_string(), Some("https://apihub.agnes-ai.com/v1".to_string())),
+            (
+                "agnes".to_string(),
+                "agnes...flash".to_string(),
+                Some("https://apihub.agnes-ai.com/v1".to_string()),
+            ),
             ("openai".to_string(), "sk-abcd...wxyz".to_string(), None),
         ];
         let info = ctx_from_keys(&keys);
@@ -612,7 +762,10 @@ mod tests {
         let agnes = &info.providers[0];
         assert_eq!(agnes.provider, "agnes");
         assert_eq!(agnes.masked_key, "agnes...flash");
-        assert_eq!(agnes.base_url.as_deref(), Some("https://apihub.agnes-ai.com/v1"));
+        assert_eq!(
+            agnes.base_url.as_deref(),
+            Some("https://apihub.agnes-ai.com/v1")
+        );
         assert_eq!(agnes.default_model, "agnes-2.5-flash");
 
         let openai = &info.providers[1];

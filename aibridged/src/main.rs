@@ -12,7 +12,10 @@ use server::Daemon;
 use session::SessionManager;
 
 #[derive(Parser)]
-#[command(name = "aibridged", about = "AI daemon — unified LLM gateway for all providers")]
+#[command(
+    name = "aibridged",
+    about = "AI daemon — unified LLM gateway for all providers"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -62,7 +65,11 @@ async fn main() -> anyhow::Result<()> {
             let daemon = Daemon::new(key_store, sessions, dd);
             daemon.run(port).await?;
         }
-        Commands::KeySet { provider, key, base_url } => {
+        Commands::KeySet {
+            provider,
+            key,
+            base_url,
+        } => {
             std::fs::create_dir_all(&data_dir)?;
             let mut ks = KeyStore::new(&data_dir.to_string_lossy());
             ks.set(&provider, &key, base_url.as_deref());
@@ -93,7 +100,8 @@ async fn main() -> anyhow::Result<()> {
                 Ok(port_str) => {
                     let port: u16 = port_str.trim().parse().unwrap_or(8080);
                     let client = reqwest::Client::new();
-                    match client.post(&format!("http://127.0.0.1:{}/stop", port))
+                    match client
+                        .post(&format!("http://127.0.0.1:{}/stop", port))
                         .timeout(std::time::Duration::from_secs(5))
                         .send()
                         .await

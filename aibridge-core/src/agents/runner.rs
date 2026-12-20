@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
+use crate::agents::artifact_store::ArtifactStore;
+use crate::agents::context::{set_active_run_context, ActiveRunContext};
 use crate::client::Client;
 use crate::error::{AiError, Result};
 use crate::message::*;
 use crate::provider::Provider;
 use crate::tools::{ToolPolicy, Tools};
-use crate::agents::artifact_store::ArtifactStore;
-use crate::agents::context::{set_active_run_context, ActiveRunContext};
 
 use crate::agents::state_store::StateStore;
 use crate::agents::types::*;
@@ -14,13 +14,22 @@ use crate::agents::utils;
 
 /// 估算 messages 的 token 数（粗略：字符数 / 4）
 fn estimate_tokens(messages: &[ChatMessage]) -> usize {
-    messages.iter().map(|m| {
-        let content_len = m.content.as_ref().map(|c| c.len()).unwrap_or(0);
-        let tool_calls_len = m.tool_calls.as_ref().map(|tc| {
-            tc.iter().map(|t| t.function.name.len() + t.function.arguments.len()).sum::<usize>()
-        }).unwrap_or(0);
-        (content_len + tool_calls_len) / 4
-    }).sum()
+    messages
+        .iter()
+        .map(|m| {
+            let content_len = m.content.as_ref().map(|c| c.len()).unwrap_or(0);
+            let tool_calls_len = m
+                .tool_calls
+                .as_ref()
+                .map(|tc| {
+                    tc.iter()
+                        .map(|t| t.function.name.len() + t.function.arguments.len())
+                        .sum::<usize>()
+                })
+                .unwrap_or(0);
+            (content_len + tool_calls_len) / 4
+        })
+        .sum()
 }
 
 /// 压缩 messages：保留 system + 首条 user + 最近 KEEP_RECENT 条，中间折叠成摘要。
@@ -79,7 +88,8 @@ fn compress_messages(messages: &mut Vec<ChatMessage>) {
             summary
         };
         new_messages.push(ChatMessage::system(&format!(
-            "[Earlier conversation summary]\n{}", truncated
+            "[Earlier conversation summary]\n{}",
+            truncated
         )));
     }
     for m in messages[keep_from..].iter() {
@@ -138,22 +148,15 @@ impl Runner {
         for _turn in 0..max_turns {
             compress_messages(&mut messages);
 
-            let provider = provider.as_ref().ok_or_else(|| {
-                AiError::Agent("No provider configured".into())
-            })?;
+            let provider = provider
+                .as_ref()
+                .ok_or_else(|| AiError::Agent("No provider configured".into()))?;
 
-            let tool_specs: Vec<Tool> = tools
-                .map(|t| t.to_openai_tools())
-                .unwrap_or_default();
+            let tool_specs: Vec<Tool> = tools.map(|t| t.to_openai_tools()).unwrap_or_default();
 
-            let response = provider.chat_completions_create(
-                model_name,
-                &messages,
-                &tool_specs,
-                None,
-                None,
-                None,
-            ).await?;
+            let response = provider
+                .chat_completions_create(model_name, &messages, &tool_specs, None, None, None)
+                .await?;
 
             intermediate_responses.push(response.clone());
 
@@ -269,22 +272,15 @@ impl Runner {
         for _ in 0..max_turns {
             compress_messages(&mut messages);
 
-            let provider = provider.as_ref().ok_or_else(|| {
-                AiError::Agent("No provider configured".into())
-            })?;
+            let provider = provider
+                .as_ref()
+                .ok_or_else(|| AiError::Agent("No provider configured".into()))?;
 
-            let tool_specs: Vec<Tool> = tools
-                .map(|t| t.to_openai_tools())
-                .unwrap_or_default();
+            let tool_specs: Vec<Tool> = tools.map(|t| t.to_openai_tools()).unwrap_or_default();
 
-            let response = provider.chat_completions_create(
-                model_name,
-                &messages,
-                &tool_specs,
-                None,
-                None,
-                None,
-            ).await?;
+            let response = provider
+                .chat_completions_create(model_name, &messages, &tool_specs, None, None, None)
+                .await?;
 
             intermediate_responses.push(response.clone());
 
@@ -390,12 +386,17 @@ mod tests {
         for i in 0..30 {
             messages.push(ChatMessage::assistant(&format!(
                 "Assistant response number {} with long text: {}",
-                i, long_text.repeat(3)
+                i,
+                long_text.repeat(3)
             )));
-            messages.push(ChatMessage::tool_result(&format!("tc_{}", i), &format!(
-                "Tool result for step {} with output data: {}",
-                i, long_text.repeat(2)
-            )));
+            messages.push(ChatMessage::tool_result(
+                &format!("tc_{}", i),
+                &format!(
+                    "Tool result for step {} with output data: {}",
+                    i,
+                    long_text.repeat(2)
+                ),
+            ));
         }
         let original_len = messages.len();
         compress_messages(&mut messages);
@@ -405,15 +406,16 @@ mod tests {
         assert!(messages.iter().any(|m| m.role == "system"));
         assert!(messages.iter().any(|m| m.role == "user"));
         // 摘要存在
-        assert!(messages.iter().any(|m| m.role == "system" && m.content.as_deref().unwrap().contains("[Earlier conversation summary]")));
+        assert!(messages.iter().any(|m| m.role == "system"
+            && m.content
+                .as_deref()
+                .unwrap()
+                .contains("[Earlier conversation summary]")));
     }
 
     #[test]
     fn test_estimate_tokens() {
-        let messages = vec![
-            ChatMessage::system("short"),
-            ChatMessage::user("short"),
-        ];
+        let messages = vec![ChatMessage::system("short"), ChatMessage::user("short")];
         assert_eq!(estimate_tokens(&messages), 2); // (4+4)/4 = 2
     }
 }

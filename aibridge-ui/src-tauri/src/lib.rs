@@ -1,6 +1,6 @@
 use std::path::PathBuf;
+use std::process::{Child, Command};
 use std::sync::Mutex;
-use std::process::{Command, Child};
 
 use tauri::State;
 

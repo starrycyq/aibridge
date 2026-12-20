@@ -9,10 +9,7 @@ pub fn now() -> i64 {
 }
 
 pub fn build_input_messages(instructions: &str, input: &str) -> Vec<ChatMessage> {
-    vec![
-        ChatMessage::system(instructions),
-        ChatMessage::user(input),
-    ]
+    vec![ChatMessage::system(instructions), ChatMessage::user(input)]
 }
 
 pub fn extract_final_message(messages: &[ChatMessage]) -> Option<&ChatMessage> {
@@ -20,12 +17,12 @@ pub fn extract_final_message(messages: &[ChatMessage]) -> Option<&ChatMessage> {
 }
 
 pub fn extract_final_output(messages: &[ChatMessage]) -> Option<String> {
-    extract_final_message(messages)
-        .and_then(|m| m.content.clone())
+    extract_final_message(messages).and_then(|m| m.content.clone())
 }
 
 pub fn extract_response_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
-    messages.iter()
+    messages
+        .iter()
         .filter(|m| m.role == "assistant" || m.role == "tool")
         .cloned()
         .collect()

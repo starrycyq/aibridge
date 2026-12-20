@@ -16,7 +16,8 @@ pub fn register(tools: &mut Tools) {
             "required": ["path"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
             let content = std::fs::read_to_string(path)
@@ -37,15 +38,18 @@ pub fn register(tools: &mut Tools) {
             "required": ["path", "content"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
-            let content = args.get("content")
+            let content = args
+                .get("content")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'content' argument".into()))?;
             if let Some(parent) = Path::new(path).parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| crate::error::AiError::Tool(format!("Failed to create dirs: {e}")))?;
+                std::fs::create_dir_all(parent).map_err(|e| {
+                    crate::error::AiError::Tool(format!("Failed to create dirs: {e}"))
+                })?;
             }
             std::fs::write(path, content)
                 .map_err(|e| crate::error::AiError::Tool(format!("Failed to write file: {e}")))?;
@@ -64,7 +68,8 @@ pub fn register(tools: &mut Tools) {
             "required": ["path"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
             let entries: Vec<String> = std::fs::read_dir(path)
@@ -72,7 +77,9 @@ pub fn register(tools: &mut Tools) {
                 .filter_map(|e| e.ok())
                 .map(|e| e.file_name().to_string_lossy().to_string())
                 .collect();
-            Ok(Value::Array(entries.into_iter().map(Value::String).collect()))
+            Ok(Value::Array(
+                entries.into_iter().map(Value::String).collect(),
+            ))
         },
     );
 }

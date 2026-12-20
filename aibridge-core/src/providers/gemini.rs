@@ -101,13 +101,13 @@ pub struct GeminiProvider {
 
 impl GeminiProvider {
     pub fn new(name: &str, config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: name.into(),
-                env_var: "GEMINI_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: name.into(),
+            env_var: "GEMINI_API_KEY".into(),
+        })?;
 
-        let base_url = config.base_url
+        let base_url = config
+            .base_url
             .unwrap_or_else(|| "https://generativelanguage.googleapis.com/v1beta".into());
 
         Ok(Self {
@@ -202,21 +202,27 @@ impl GeminiProvider {
             return vec![];
         }
         vec![GeminiTool {
-            function_declarations: tools.iter().filter(|t| t.tool_type == "function").map(|t| {
-                GeminiFunctionDeclaration {
+            function_declarations: tools
+                .iter()
+                .filter(|t| t.tool_type == "function")
+                .map(|t| GeminiFunctionDeclaration {
                     name: t.function.name.clone(),
                     description: t.function.description.clone(),
                     parameters: t.function.parameters.clone(),
-                }
-            }).collect(),
+                })
+                .collect(),
         }]
     }
 
     fn normalize_response(resp: GeminiResponse) -> ChatCompletionResponse {
-        let candidate = resp.candidates.into_iter().next().unwrap_or(GeminiCandidate {
-            content: None,
-            finish_reason: None,
-        });
+        let candidate = resp
+            .candidates
+            .into_iter()
+            .next()
+            .unwrap_or(GeminiCandidate {
+                content: None,
+                finish_reason: None,
+            });
 
         let (text_content, tool_calls, has_tool_calls) = if let Some(content) = candidate.content {
             let mut text = String::new();
@@ -237,7 +243,11 @@ impl GeminiProvider {
                 }
             }
             let has_tool_calls = !calls.is_empty();
-            (if text.is_empty() { None } else { Some(text) }, if has_tool_calls { Some(calls) } else { None }, has_tool_calls)
+            (
+                if text.is_empty() { None } else { Some(text) },
+                if has_tool_calls { Some(calls) } else { None },
+                has_tool_calls,
+            )
         } else {
             (None, None, false)
         };
@@ -245,13 +255,16 @@ impl GeminiProvider {
         let finish_reason = if has_tool_calls {
             Some("tool_calls".into())
         } else {
-            candidate.finish_reason.map(|r| match r.as_str() {
-                "STOP" => "stop",
-                "MAX_TOKENS" => "length",
-                "SAFETY" => "content_filter",
-                "RECITATION" => "content_filter",
-                _ => &r,
-            }.to_string())
+            candidate.finish_reason.map(|r| {
+                match r.as_str() {
+                    "STOP" => "stop",
+                    "MAX_TOKENS" => "length",
+                    "SAFETY" => "content_filter",
+                    "RECITATION" => "content_filter",
+                    _ => &r,
+                }
+                .to_string()
+            })
         };
 
         ChatCompletionResponse {
@@ -320,7 +333,9 @@ impl Provider for GeminiProvider {
             self.api_key
         );
 
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Content-Type", "application/json")
             .json(&req)
             .send()
@@ -348,7 +363,8 @@ impl Provider for GeminiProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -380,7 +396,9 @@ impl Provider for GeminiProvider {
             self.api_key
         );
 
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Content-Type", "application/json")
             .json(&req)
             .send()
@@ -399,46 +417,44 @@ impl Provider for GeminiProvider {
         // 跨包缓冲：TCP 分片可能把一行 SSE 切两半
         let buf = Arc::new(Mutex::new(bytes::BytesMut::new()));
         let parsed = byte_stream
-            .map(move |chunk| {
-                match chunk {
-                    Ok(bytes) => {
-                        let mut chunks = Vec::new();
-                        {
-                            let mut buf = buf.lock().unwrap();
-                            buf.extend_from_slice(&bytes);
-                            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-                                let line: Vec<u8> = buf.split_to(pos).to_vec();
-                                let text = String::from_utf8_lossy(&line);
-                                let text = text.trim();
-                                if let Some(data) = text.strip_prefix("data: ") {
-                                    let data = data.trim();
-                                    if let Ok(resp) = serde_json::from_str::<GeminiResponse>(data) {
-                                        let normalized = Self::normalize_response(resp);
-                                        for choice in normalized.choices {
-                                            chunks.push(Ok(ChatCompletionChunk {
-                                                id: normalized.id.clone(),
-                                                object: "chat.completion.chunk".into(),
-                                                created: normalized.created,
-                                                model: normalized.model.clone(),
-                                                choices: vec![StreamChoice {
-                                                    index: choice.index,
-                                                    delta: Delta {
-                                                        role: Some(choice.message.role),
-                                                        content: choice.message.content,
-                                                        tool_calls: choice.message.tool_calls,
-                                                    },
-                                                    finish_reason: choice.finish_reason,
-                                                }],
-                                            }));
-                                        }
+            .map(move |chunk| match chunk {
+                Ok(bytes) => {
+                    let mut chunks = Vec::new();
+                    {
+                        let mut buf = buf.lock().unwrap();
+                        buf.extend_from_slice(&bytes);
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buf.split_to(pos).to_vec();
+                            let text = String::from_utf8_lossy(&line);
+                            let text = text.trim();
+                            if let Some(data) = text.strip_prefix("data: ") {
+                                let data = data.trim();
+                                if let Ok(resp) = serde_json::from_str::<GeminiResponse>(data) {
+                                    let normalized = Self::normalize_response(resp);
+                                    for choice in normalized.choices {
+                                        chunks.push(Ok(ChatCompletionChunk {
+                                            id: normalized.id.clone(),
+                                            object: "chat.completion.chunk".into(),
+                                            created: normalized.created,
+                                            model: normalized.model.clone(),
+                                            choices: vec![StreamChoice {
+                                                index: choice.index,
+                                                delta: Delta {
+                                                    role: Some(choice.message.role),
+                                                    content: choice.message.content,
+                                                    tool_calls: choice.message.tool_calls,
+                                                },
+                                                finish_reason: choice.finish_reason,
+                                            }],
+                                        }));
                                     }
                                 }
                             }
                         }
-                        chunks
                     }
-                    Err(e) => vec![Err(AiError::Http(e))],
+                    chunks
                 }
+                Err(e) => vec![Err(AiError::Http(e))],
             })
             .flat_map(stream::iter);
 
@@ -454,6 +470,7 @@ impl Provider for GeminiProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 }

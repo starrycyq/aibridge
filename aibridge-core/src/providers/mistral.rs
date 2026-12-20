@@ -30,15 +30,23 @@ pub struct MistralProvider {
 
 impl MistralProvider {
     pub fn new(config: ProviderConfig) -> Result<Self> {
-        let api_key = config.api_key
-            .ok_or_else(|| AiError::ApiKeyMissing {
-                provider: "mistral".into(),
-                env_var: "MISTRAL_API_KEY".into(),
-            })?;
+        let api_key = config.api_key.ok_or_else(|| AiError::ApiKeyMissing {
+            provider: "mistral".into(),
+            env_var: "MISTRAL_API_KEY".into(),
+        })?;
 
-        let base_url = config.base_url.unwrap_or_else(|| "https://api.mistral.ai/v1".into());
+        let base_url = config
+            .base_url
+            .unwrap_or_else(|| "https://api.mistral.ai/v1".into());
 
-        Ok(Self { http: Client::builder().timeout(std::time::Duration::from_secs(120)).build().unwrap_or_else(|_| Client::new()), api_key, base_url })
+        Ok(Self {
+            http: Client::builder()
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .unwrap_or_else(|_| Client::new()),
+            api_key,
+            base_url,
+        })
     }
 }
 
@@ -67,7 +75,9 @@ impl Provider for MistralProvider {
         };
 
         let url = format!("{}/chat/completions", self.base_url.trim_end_matches('/'));
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
             .json(&req)
@@ -96,7 +106,8 @@ impl Provider for MistralProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -118,7 +129,9 @@ impl Provider for MistralProvider {
         };
 
         let url = format!("{}/chat/completions", self.base_url.trim_end_matches('/'));
-        let resp = self.http.post(&url)
+        let resp = self
+            .http
+            .post(&url)
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("Content-Type", "application/json")
             .json(&req)
@@ -138,32 +151,31 @@ impl Provider for MistralProvider {
         // 跨包缓冲：TCP 分片可能把一行 SSE 切两半
         let buf = Arc::new(Mutex::new(bytes::BytesMut::new()));
         let parsed = byte_stream
-            .map(move |chunk| {
-                match chunk {
-                    Ok(bytes) => {
-                        let mut chunks = Vec::new();
-                        {
-                            let mut buf = buf.lock().unwrap();
-                            buf.extend_from_slice(&bytes);
-                            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-                                let line: Vec<u8> = buf.split_to(pos).to_vec();
-                                let text = String::from_utf8_lossy(&line);
-                                let text = text.trim();
-                                if let Some(data) = text.strip_prefix("data: ") {
-                                    let data = data.trim();
-                                    if data == "[DONE]" {
-                                        continue;
-                                    }
-                                    if let Ok(chunk) = serde_json::from_str::<ChatCompletionChunk>(data) {
-                                        chunks.push(Ok(chunk));
-                                    }
+            .map(move |chunk| match chunk {
+                Ok(bytes) => {
+                    let mut chunks = Vec::new();
+                    {
+                        let mut buf = buf.lock().unwrap();
+                        buf.extend_from_slice(&bytes);
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buf.split_to(pos).to_vec();
+                            let text = String::from_utf8_lossy(&line);
+                            let text = text.trim();
+                            if let Some(data) = text.strip_prefix("data: ") {
+                                let data = data.trim();
+                                if data == "[DONE]" {
+                                    continue;
+                                }
+                                if let Ok(chunk) = serde_json::from_str::<ChatCompletionChunk>(data)
+                                {
+                                    chunks.push(Ok(chunk));
                                 }
                             }
                         }
-                        chunks
                     }
-                    Err(e) => vec![Err(AiError::Http(e))],
+                    chunks
                 }
+                Err(e) => vec![Err(AiError::Http(e))],
             })
             .flat_map(stream::iter);
 
@@ -179,6 +191,7 @@ impl Provider for MistralProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 }

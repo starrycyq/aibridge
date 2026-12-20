@@ -45,7 +45,13 @@ fn parse_sse_line(line: &[u8]) -> Option<ChatCompletionChunk> {
 }
 
 impl OpenAiCompatProvider {
-    pub fn new(name: &str, base_url: String, api_key: String, extra_headers: HashMap<String, String>) -> Result<Self> {        Ok(Self {
+    pub fn new(
+        name: &str,
+        base_url: String,
+        api_key: String,
+        extra_headers: HashMap<String, String>,
+    ) -> Result<Self> {
+        Ok(Self {
             name: name.into(),
             base_url,
             api_key,
@@ -79,14 +85,12 @@ impl OpenAiCompatProvider {
         }
     }
 
-    async fn send_request(
-        &self,
-        req: &OaiRequest,
-        _stream: bool,
-    ) -> Result<reqwest::Response> {
+    async fn send_request(&self, req: &OaiRequest, _stream: bool) -> Result<reqwest::Response> {
         let url = format!("{}/chat/completions", self.base_url.trim_end_matches('/'));
 
-        let mut builder = self.http.post(&url)
+        let mut builder = self
+            .http
+            .post(&url)
             .header("Content-Type", "application/json");
 
         if !self.api_key.is_empty() {
@@ -127,7 +131,15 @@ impl Provider for OpenAiCompatProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        let req = self.build_request(model, messages, tools, temperature, max_tokens, false, extra);
+        let req = self.build_request(
+            model,
+            messages,
+            tools,
+            temperature,
+            max_tokens,
+            false,
+            extra,
+        );
         let resp = self.send_request(&req, false).await?;
         let completion: ChatCompletionResponse = resp.json().await?;
         Ok(completion)
@@ -142,7 +154,8 @@ impl Provider for OpenAiCompatProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<ChatCompletionResponse> {
-        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 
     async fn chat_completions_create_stream(
@@ -162,24 +175,22 @@ impl Provider for OpenAiCompatProvider {
         // Arc<Mutex<BytesMut>> 随流一起存活，按行解析。
         let buf = std::sync::Arc::new(std::sync::Mutex::new(bytes::BytesMut::new()));
         let parsed = byte_stream
-            .map(move |chunk| {
-                match chunk {
-                    Ok(bytes) => {
-                        let mut chunks = Vec::new();
-                        {
-                            let mut buf = buf.lock().unwrap();
-                            buf.extend_from_slice(&bytes);
-                            while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
-                                let line: Vec<u8> = buf.split_to(pos).to_vec();
-                                if let Some(data) = parse_sse_line(&line) {
-                                    chunks.push(Ok(data));
-                                }
+            .map(move |chunk| match chunk {
+                Ok(bytes) => {
+                    let mut chunks = Vec::new();
+                    {
+                        let mut buf = buf.lock().unwrap();
+                        buf.extend_from_slice(&bytes);
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line: Vec<u8> = buf.split_to(pos).to_vec();
+                            if let Some(data) = parse_sse_line(&line) {
+                                chunks.push(Ok(data));
                             }
                         }
-                        chunks
                     }
-                    Err(e) => vec![Err(AiError::Http(e))],
+                    chunks
                 }
+                Err(e) => vec![Err(AiError::Http(e))],
             })
             .flat_map(stream::iter);
 
@@ -195,6 +206,7 @@ impl Provider for OpenAiCompatProvider {
         max_tokens: Option<i32>,
         extra: Option<serde_json::Value>,
     ) -> Result<BoxStream<'static, Result<ChatCompletionChunk>>> {
-        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra).await
+        self.chat_completions_create_stream(model, messages, tools, temperature, max_tokens, extra)
+            .await
     }
 }

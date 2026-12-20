@@ -29,7 +29,8 @@ pub fn register(tools: &mut Tools) {
             "required": ["path"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
             std::env::set_current_dir(path)
@@ -51,10 +52,12 @@ pub fn register(tools: &mut Tools) {
             "required": ["path"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
-            let max = args.get("max_count")
+            let max = args
+                .get("max_count")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(10)
                 .to_string();
@@ -76,7 +79,8 @@ pub fn register(tools: &mut Tools) {
             "required": ["path"]
         }),
         |args| {
-            let path = args.get("path")
+            let path = args
+                .get("path")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| crate::error::AiError::Tool("Missing 'path' argument".into()))?;
             std::env::set_current_dir(path)
