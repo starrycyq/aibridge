@@ -91,4 +91,14 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 
 最终实测（2026-12-20，CI）：fmt ✓、check ✓、test 全过（core lib 101 + CLI 3 + 集成 11）。
 
+## 八、2026-12-20：图像 + 视频能力 + daemon 常驻
+
+从"agent 一行直达 LLM"延伸到"一行直达图像/视频"，并把 daemon 做成常驻。
+
+- **探测先行**：先打真实 API 探测端点形态再写代码——图像 `/v1/images/generations`（OpenAI 兼容，同步返回 URL）；视频 `/v1/videos`（mode 必填，枚举值 `text`；异步提交 + 轮询）。没有靠猜
+- **core**：新增 `ImageProvider` / `VideoProvider` trait（与 AudioProvider 平级）、`AgnesImageProvider` / `AgnesVideoProvider`、`default_media_model()`；CLI `image generate` / `video generate`；daemon 路由 `/v1/images/generations`、`/v1/videos`、`/v1/videos/:id`——key 依旧集中在 daemon
+- **daemon 常驻**：`daemon install --exe <路径>` 在启动文件夹放 bat（开机自启），`daemon uninstall` 移除；不用每次手动起 daemon
+- **CI 迭代修掉的问题**：trait 导入缺失 ×2、as_object() Option/Result 混淆、测试 config move、video 默认 mode、--size 参数缺失——全部是实测/CI 暴露后修的，没有一次裸推
+- **实测结果**：图像生成完整通过（真 key → 真 PNG 968KB 下载到本地）；视频链路全通（提交→错误干净回传），但 agnes 账号视频额度耗尽（$0 剩余）+ 2.5-flash 队列满——账户级限制，代码侧无问题；daemon install 验证通过
+
 > AI生成
