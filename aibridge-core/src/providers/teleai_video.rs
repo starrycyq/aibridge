@@ -23,7 +23,7 @@ struct VideoSubmitRequest<'a> {
     model: &'a str,
     input: VideoInput<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    parameters: Option<VideoParameters<'a>>,
+    parameters: Option<VideoParameters>,
 }
 
 #[derive(Serialize)]
@@ -32,11 +32,11 @@ struct VideoInput<'a> {
 }
 
 #[derive(Serialize)]
-struct VideoParameters<'a> {
+struct VideoParameters {
     #[serde(skip_serializing_if = "Option::is_none")]
-    resolution: Option<&'a str>,
+    resolution: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    ratio: Option<&'a str>,
+    ratio: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     duration: Option<f64>,
 }
@@ -118,12 +118,12 @@ impl VideoProvider for TeleaiVideoProvider {
                     match k.as_str() {
                         "resolution" => {
                             if let Some(s) = v.as_str() {
-                                params.resolution = Some(s);
+                                params.resolution = Some(s.to_string());
                             }
                         }
                         "ratio" => {
                             if let Some(s) = v.as_str() {
-                                params.ratio = Some(s);
+                                params.ratio = Some(s.to_string());
                             }
                         }
                         "duration" => {
