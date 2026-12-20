@@ -785,6 +785,7 @@ async fn main() -> anyhow::Result<()> {
                     std::process::exit(1);
                 }
                 let mode = mode.unwrap_or_else(|| "text".to_string());
+                let (video_provider, _) = model.split_once(':').unwrap_or((&model, ""));
                 let result = client
                     .videos_create(&model, &prompt, Some(&mode), None, size.as_deref(), None)
                     .await?;
@@ -796,7 +797,7 @@ async fn main() -> anyhow::Result<()> {
                 let deadline =
                     std::time::Instant::now() + std::time::Duration::from_secs(timeout * 60);
                 loop {
-                    let poll = client.videos_get(&video_id, None).await?;
+                    let poll = client.videos_get(video_provider, &video_id, None).await?;
                     let st = poll.status.clone().unwrap_or_default();
                     if st == "succeeded" {
                         if let Some(url) = poll.url {

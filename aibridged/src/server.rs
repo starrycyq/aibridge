@@ -91,7 +91,7 @@ fn build_router(state: AppState) -> Router {
         .route("/v1/chat/completions", post(handle_v1_chat))
         .route("/v1/images/generations", post(handle_v1_images))
         .route("/v1/videos", post(handle_v1_videos))
-        .route("/v1/videos/:id", get(handle_v1_video_get))
+        .route("/v1/videos/:provider/:id", get(handle_v1_video_get))
         .route("/v1/transcriptions", post(handle_v1_transcriptions))
         .route("/v1/audio/speech", post(handle_v1_tts))
         .route("/providers", get(handle_providers))
@@ -485,13 +485,13 @@ async fn handle_v1_videos(
 /// 视频轮询路由：GET /v1/videos/:id
 async fn handle_v1_video_get(
     State(state): State<AppState>,
-    Path(id): Path<String>,
+    Path((provider, id)): Path<(String, String)>,
 ) -> Result<Response, (StatusCode, String)> {
     let config = {
         let ks = state.key_store.lock().await;
-        get_config_for("agnes", &ks)
+        get_config_for(&provider, &ks)
     };
-    let provider = aibridge_core::providers::create_video_provider("agnes", config)
+    let provider = aibridge_core::providers::create_video_provider(&provider, config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider

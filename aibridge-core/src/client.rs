@@ -502,16 +502,18 @@ impl Client {
 
     pub async fn videos_get(
         &self,
+        provider: &str,
         video_id: &str,
         extra: Option<serde_json::Value>,
     ) -> Result<VideoResult> {
         match &self.mode {
             ClientMode::Direct => {
-                let provider = self.get_video_provider("agnes").await?;
-                provider.videos_get(video_id, extra).await
+                let provider_obj = self.get_video_provider(provider).await?;
+                provider_obj.videos_get(video_id, extra).await
             }
             ClientMode::Daemon { base_url } => {
-                self.daemon_videos_get(base_url, video_id, extra).await
+                self.daemon_videos_get(base_url, provider, video_id, extra)
+                    .await
             }
         }
     }
@@ -845,12 +847,13 @@ impl Client {
     async fn daemon_videos_get(
         &self,
         base_url: &str,
+        provider: &str,
         video_id: &str,
         _extra: Option<serde_json::Value>,
     ) -> Result<VideoResult> {
         let resp = self
             .http_client
-            .get(format!("{}/v1/videos/{}", base_url, video_id))
+            .get(format!("{}/v1/videos/{}/{}", base_url, provider, video_id))
             .send()
             .await
             .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
