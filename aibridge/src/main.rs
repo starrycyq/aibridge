@@ -124,6 +124,9 @@ enum ImageAction {
         prompt: String,
         #[arg(long)]
         size: Option<String>,
+        /// 输入图 URL（图生图；modelscope 编辑模型需要）
+        #[arg(long)]
+        image_url: Option<String>,
         /// 保存路径（默认当前目录，文件名取 URL 末段）
         #[arg(long)]
         save: Option<PathBuf>,
@@ -719,6 +722,7 @@ async fn main() -> anyhow::Result<()> {
                 model,
                 prompt,
                 size,
+                image_url,
                 save,
             } => {
                 let client = build_client(false);
@@ -726,8 +730,9 @@ async fn main() -> anyhow::Result<()> {
                     eprintln!("{}", msg);
                     std::process::exit(1);
                 }
+                let extra = image_url.map(|u| serde_json::json!({ "image_url": [u] }));
                 let result = client
-                    .images_generations_create(&model, &prompt, size.as_deref(), None, None)
+                    .images_generations_create(&model, &prompt, size.as_deref(), None, extra)
                     .await?;
                 match (&result.url, &result.b64_json, save) {
                     (Some(url), _, Some(path)) => {
