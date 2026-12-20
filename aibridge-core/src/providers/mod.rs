@@ -42,7 +42,7 @@ pub fn default_model(provider: &str) -> &'static str {
         "groq" => "llama-3.3-70b-versatile",
         "modelscope" => "XingChen-AGI/Xing4.0-29B-A4B",
         "volc" => "deepseek-v4-1-flash-261214",
-        "hunyuan" => "hunyuan-turbos-latest",
+        "hunyuan" => "hy4-flash",
         "teleai" => "xing4.1-preview",
         "xfyun" => "spark-x2.6-4b",
         _ => "default",
@@ -118,7 +118,7 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
     ("agnes", "https://apihub.agnes-ai.com/v1"),
     ("modelscope", "https://api-inference.modelscope.cn/v1"),
     ("volc", "https://ark.cn-beijing.volces.com/api/v3"),
-    ("hunyuan", "https://api.hunyuan.cloud.tencent.com/v1"),
+    ("hunyuan", "https://tokenhub.tencentmaas.com/v1"),
     ("teleai", "https://api-maas.teleai.com.cn/v1"),
     ("xfyun", "https://maas-api.cn-huabei-1.xf-yun.com/v2"),
 ];
