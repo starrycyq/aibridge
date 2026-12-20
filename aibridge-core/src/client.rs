@@ -742,7 +742,7 @@ impl Client {
         &self,
         base_url: &str,
         video_id: &str,
-        extra: Option<serde_json::Value>,
+        _extra: Option<serde_json::Value>,
     ) -> Result<VideoResult> {
         let resp = self
             .http_client

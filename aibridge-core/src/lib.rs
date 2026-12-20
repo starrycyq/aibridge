@@ -1038,7 +1038,7 @@ mod tests {
     fn test_create_image_provider() {
         let mut config = crate::provider::ProviderConfig::default();
         config.api_key = Some("sk-test".into());
-        let p = crate::providers::create_image_provider("agnes", config).unwrap();
+        let p = crate::providers::create_image_provider("agnes", config.clone()).unwrap();
         assert_eq!(p.name(), "agnes");
         assert!(crate::providers::create_image_provider("openai", config).is_err());
     }
@@ -1047,7 +1047,7 @@ mod tests {
     fn test_create_video_provider() {
         let mut config = crate::provider::ProviderConfig::default();
         config.api_key = Some("sk-test".into());
-        let p = crate::providers::create_video_provider("agnes", config).unwrap();
+        let p = crate::providers::create_video_provider("agnes", config.clone()).unwrap();
         assert_eq!(p.name(), "agnes");
         assert!(crate::providers::create_video_provider("openai", config).is_err());
     }

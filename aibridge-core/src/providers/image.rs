@@ -25,7 +25,7 @@ struct ImagesResponse {
 }
 
 #[derive(Debug, Deserialize)]
-struct ImageData {
+pub(crate) struct ImageData {
     #[serde(default)]
     url: Option<String>,
     #[serde(default)]
