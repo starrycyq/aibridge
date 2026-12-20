@@ -247,7 +247,11 @@ impl TTSProvider for BailianVoiceProvider {
         use futures_util::{SinkExt, StreamExt};
         use tokio_tungstenite::connect_async;
 
-        let ws_url = format!("wss://{}/api-ws/v1/inference", self.base_url);
+        let host = self
+            .base_url
+            .strip_prefix("https://")
+            .unwrap_or(&self.base_url);
+        let ws_url = format!("wss://{}/api-ws/v1/inference", host);
 
         // 构造 WebSocket URL（带 token）
         let ws_url_with_auth = format!("{}?token={}", ws_url, self.api_key);
