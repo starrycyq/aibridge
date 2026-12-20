@@ -140,6 +140,9 @@ enum VideoAction {
         /// 生成模式（agnes: text=文生视频）
         #[arg(long)]
         mode: Option<String>,
+        /// 尺寸（agnes 3.0-preview 需 1080P；2.5-flash 不需要）
+        #[arg(long)]
+        size: Option<String>,
         /// 保存路径（默认当前目录，文件名取 URL 末段）
         #[arg(long)]
         save: Option<PathBuf>,
@@ -749,6 +752,7 @@ async fn main() -> anyhow::Result<()> {
                 model,
                 prompt,
                 mode,
+                size,
                 save,
                 interval,
                 timeout,
@@ -760,7 +764,7 @@ async fn main() -> anyhow::Result<()> {
                 }
                 let mode = mode.unwrap_or_else(|| "text".to_string());
                 let result = client
-                    .videos_create(&model, &prompt, Some(&mode), None, None, None)
+                    .videos_create(&model, &prompt, Some(&mode), None, size.as_deref(), None)
                     .await?;
                 let video_id = result
                     .video_id
