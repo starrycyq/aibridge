@@ -102,6 +102,7 @@ impl VideoProvider for TeleaiVideoProvider {
         model: &str,
         prompt: &str,
         _mode: Option<&str>,
+        _duration: Option<&str>,
         _size: Option<&str>,
         extra: Option<serde_json::Value>,
     ) -> Result<VideoResult> {
@@ -112,7 +113,7 @@ impl VideoProvider for TeleaiVideoProvider {
             duration: Some(5.0),
         };
         if let Some(e) = extra {
-            if let Ok(obj) = e.as_object() {
+            if let Some(obj) = e.as_object() {
                 for (k, v) in obj {
                     match k.as_str() {
                         "resolution" => {
