@@ -665,7 +665,7 @@ impl Client {
             body["n"] = serde_json::json!(n);
         }
         if let Some(e) = extra {
-            if let Ok(obj) = e.as_object() {
+            if let Some(obj) = e.as_object() {
                 for (k, v) in obj {
                     body[k.as_str()] = v.clone();
                 }
@@ -712,7 +712,7 @@ impl Client {
             body["size"] = serde_json::json!(s);
         }
         if let Some(e) = extra {
-            if let Ok(obj) = e.as_object() {
+            if let Some(obj) = e.as_object() {
                 for (k, v) in obj {
                     body[k.as_str()] = v.clone();
                 }
