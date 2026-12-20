@@ -1,4 +1,5 @@
 pub mod anthropic;
+pub mod bailian_image;
 pub mod cohere;
 pub mod deepgram;
 pub mod gemini;
@@ -15,6 +16,7 @@ use crate::error::{AiError, Result};
 use crate::provider::{ImageProvider, Provider, ProviderConfig, VideoProvider};
 use crate::providers::anthropic::AnthropicProvider;
 use crate::providers::aws::AwsBedrockProvider;
+use crate::providers::bailian_image::BailianImageProvider;
 use crate::providers::cohere::CohereProvider;
 use crate::providers::gemini::GeminiProvider;
 use crate::providers::google::GoogleProvider;
@@ -30,7 +32,7 @@ pub fn default_model(provider: &str) -> &'static str {
         "openai" => "gpt-4o",
         "anthropic" => "claude-sonnet-4-20250514",
         "deepseek" => "deepseek-chat",
-        "qwen" | "tongyi" => "qwen-plus",
+        "qwen" | "tongyi" => "glm-5.4",
         "zhipu" => "glm-4-flash",
         "agnes" => "agnes-2.5-flash",
         "groq" => "llama-3.3-70b-versatile",
@@ -240,6 +242,7 @@ pub fn create_image_provider(
     match provider_key {
         "agnes" => Ok(Box::new(AgnesImageProvider::new(config)?)),
         "modelscope" => Ok(Box::new(ModelScopeImageProvider::new(config)?)),
+        "tongyi" => Ok(Box::new(BailianImageProvider::new(config)?)),
         other => Err(AiError::ProviderNotFound {
             provider: other.into(),
             available: "agnes".into(),
