@@ -9,7 +9,8 @@ use serde::Serialize;
 use crate::error::{AiError, Result};
 use crate::message::*;
 use crate::provider::{
-    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, VideoProvider,
+    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, TTSProvider,
+    VideoProvider,
 };
 
 /// SDK 运行模式
@@ -531,6 +532,44 @@ impl Client {
             .cloned()
             .unwrap_or_default();
         crate::providers::create_video_provider(provider_key, config)
+    }
+
+    // ==================== Voice (ASR URL + TTS) ====================
+
+    /// ASR：URL 方式的语音转写（paraformer-v2 等需要公网 URL 的模型）
+    pub async fn transcribe_url(
+        &self,
+        model: &str,
+        audio_url: &str,
+    ) -> Result<TranscriptionResult> {
+        let (provider_key, model_name) = Self::parse_model(model)?;
+        let config = self
+            .provider_configs
+            .get(&provider_key)
+            .cloned()
+            .unwrap_or_default();
+        let provider = crate::providers::bailian_voice::BailianVoiceProvider::new(config)?;
+        provider.transcribe_url(&model_name, audio_url).await
+    }
+
+    /// TTS：语音合成（文本 → 音频）
+    pub async fn tts_create(
+        &self,
+        model: &str,
+        text: &str,
+        voice: Option<&str>,
+        format: Option<&str>,
+    ) -> Result<crate::providers::TTSResult> {
+        let (provider_key, model_name) = Self::parse_model(model)?;
+        let config = self
+            .provider_configs
+            .get(&provider_key)
+            .cloned()
+            .unwrap_or_default();
+        let provider = crate::providers::create_voice_provider(&provider_key, config)?;
+        provider
+            .tts_create(&model_name, text, voice, format, None)
+            .await
     }
 
     pub fn supported_providers() -> Vec<&'static str> {

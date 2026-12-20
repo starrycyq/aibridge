@@ -92,6 +92,8 @@ fn build_router(state: AppState) -> Router {
         .route("/v1/images/generations", post(handle_v1_images))
         .route("/v1/videos", post(handle_v1_videos))
         .route("/v1/videos/:id", get(handle_v1_video_get))
+        .route("/v1/transcriptions", post(handle_v1_transcriptions))
+        .route("/v1/audio/speech", post(handle_v1_tts))
         .route("/providers", get(handle_providers))
         .route("/keys", post(handle_set_key).get(handle_list_keys))
         .route(
@@ -749,6 +751,93 @@ async fn handle_streaming_chat(
         .insert("connection", "keep-alive".parse().unwrap());
 
     Ok(resp)
+}
+
+#[derive(Deserialize)]
+struct TranscriptionsRequest {
+    #[serde(default)]
+    model: Option<String>,
+    url: String,
+}
+
+/// ASR 路由：URL 方式的语音转写（paraformer-v2 等）
+async fn handle_v1_transcriptions(
+    State(state): State<AppState>,
+    Json(req): Json<TranscriptionsRequest>,
+) -> Result<Response, (StatusCode, String)> {
+    let model = req.model.unwrap_or_else(|| "paraformer-v2".to_string());
+    let (provider_key, model_name) = model
+        .split_once(':')
+        .map(|(p, m)| (p.to_string(), m.to_string()))
+        .unwrap_or((model.clone(), model));
+
+    let config = {
+        let ks = state.key_store.lock().await;
+        get_config_for(&provider_key, &ks)
+    };
+    let provider = aibridge_core::providers::bailian_voice::BailianVoiceProvider::new(config)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let result = provider
+        .transcribe_url(&model_name, &req.url)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(serde_json::to_value(&result).unwrap_or_default()).into_response())
+}
+
+#[derive(Deserialize)]
+struct TtsRequest {
+    #[serde(default)]
+    model: Option<String>,
+    text: String,
+    #[serde(default)]
+    voice: Option<String>,
+    #[serde(default)]
+    format: Option<String>,
+}
+
+/// TTS 路由：语音合成（sambert WebSocket，daemon 内直连）
+async fn handle_v1_tts(
+    State(state): State<AppState>,
+    Json(req): Json<TtsRequest>,
+) -> Result<Response, (StatusCode, String)> {
+    let model = req.model.unwrap_or_else(|| "sambert-zhide-v1".to_string());
+    let (provider_key, model_name) = model
+        .split_once(':')
+        .map(|(p, m)| (p.to_string(), m.to_string()))
+        .unwrap_or((model.clone(), model));
+
+    let config = {
+        let ks = state.key_store.lock().await;
+        get_config_for(&provider_key, &ks)
+    };
+    let provider = aibridge_core::providers::create_voice_provider(&provider_key, config)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+
+    let result = provider
+        .tts_create(
+            &model_name,
+            &req.text,
+            req.voice.as_deref(),
+            req.format.as_deref(),
+            None,
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    // 返回 base64 音频
+    let audio_b64 = if let Some(data) = &result.audio_data {
+        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, data)
+    } else {
+        String::new()
+    };
+
+    Ok(Json(serde_json::json!({
+        "audio": audio_b64,
+        "format": req.format.unwrap_or_else(|| "wav".to_string()),
+    }))
+    .into_response())
 }
 
 #[derive(Deserialize)]

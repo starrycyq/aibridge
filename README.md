@@ -108,7 +108,9 @@ aibridge daemon uninstall                                 # 移除
 | `aibridge ctx` | 给调用方一行交付全部上下文 |
 | `aibridge image generate` | 图像生成（文生图/图生图，`--save` 下载） |
 | `aibridge video generate` | 视频生成（文生视频，提交→轮询→`--save` 下载） |
-| `aibridge transcribe` | 语音转写（Deepgram） |
+| `aibridge transcribe` | 语音转写（文件方式，Deepgram） |
+| `aibridge transcribe-url` | 语音转写（URL 方式，paraformer-v2） |
+| `aibridge tts` | 语音合成（文本 → 音频，sambert WebSocket） |
 | `aibridge daemon start/status/stop` | 守护进程 |
 | `aibridge daemon install/uninstall` | 开机自启（daemon 常驻） |
 | `aibridge key set/list` | key 管理（脱敏显示） |

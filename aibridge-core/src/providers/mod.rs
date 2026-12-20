@@ -1,5 +1,6 @@
 pub mod anthropic;
 pub mod bailian_image;
+pub mod bailian_voice;
 pub mod cohere;
 pub mod deepgram;
 pub mod gemini;
@@ -13,10 +14,11 @@ mod aws;
 mod google;
 
 use crate::error::{AiError, Result};
-use crate::provider::{ImageProvider, Provider, ProviderConfig, VideoProvider};
+use crate::provider::{ImageProvider, Provider, ProviderConfig, TTSProvider, VideoProvider};
 use crate::providers::anthropic::AnthropicProvider;
 use crate::providers::aws::AwsBedrockProvider;
 use crate::providers::bailian_image::BailianImageProvider;
+use crate::providers::bailian_voice::BailianVoiceProvider;
 use crate::providers::cohere::CohereProvider;
 use crate::providers::gemini::GeminiProvider;
 use crate::providers::google::GoogleProvider;
@@ -285,3 +287,32 @@ pub fn default_media_model(kind: &str) -> &'static str {
         _ => "agnes-2.5-flash",
     }
 }
+
+/// 创建语音 provider（ASR + TTS，当前仅 tongyi/百炼）
+pub fn create_voice_provider(
+    provider_key: &str,
+    mut config: ProviderConfig,
+) -> Result<Box<dyn TTSProvider>> {
+    if config.api_key.is_none() {
+        if let Some((_, env_var)) = PROVIDER_ENV_MAP.iter().find(|(k, _)| *k == provider_key) {
+            if !env_var.is_empty() {
+                config.api_key = std::env::var(env_var).ok();
+            }
+        }
+    }
+    if config.base_url.is_none() {
+        if let Some((_, url)) = PROVIDER_BASE_URLS.iter().find(|(k, _)| *k == provider_key) {
+            config.base_url = Some(url.to_string());
+        }
+    }
+
+    match provider_key {
+        "tongyi" => Ok(Box::new(BailianVoiceProvider::new(config)?)),
+        other => Err(AiError::ProviderNotFound {
+            provider: other.into(),
+            available: "tongyi".into(),
+        }),
+    }
+}
+
+pub use bailian_voice::TTSResult;

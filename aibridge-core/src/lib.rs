@@ -10,7 +10,8 @@ pub use client::{Client, ClientBuilder, ClientMode, DaemonEndpoint};
 pub use error::{AiError, Result};
 pub use message::*;
 pub use provider::{
-    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, VideoProvider,
+    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, TTSProvider,
+    VideoProvider,
 };
 
 use std::ffi::{CStr, CString};

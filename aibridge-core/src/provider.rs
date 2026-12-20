@@ -95,6 +95,21 @@ pub trait AudioProvider: Send + Sync {
 }
 
 #[async_trait]
+pub trait TTSProvider: Send + Sync {
+    fn name(&self) -> &str;
+
+    /// 语音合成（文本 → 音频），返回音频数据或 URL
+    async fn tts_create(
+        &self,
+        model: &str,
+        text: &str,
+        voice: Option<&str>,
+        format: Option<&str>,
+        extra: Option<serde_json::Value>,
+    ) -> Result<crate::providers::bailian_voice::TTSResult>;
+}
+
+#[async_trait]
 pub trait VideoProvider: Send + Sync {
     fn name(&self) -> &str;
 

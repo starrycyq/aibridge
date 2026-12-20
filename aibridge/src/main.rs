@@ -53,6 +53,29 @@ enum Commands {
         #[arg(short, long)]
         language: Option<String>,
     },
+    /// 语音转写（URL 方式，paraformer-v2 等需要公网 URL 的模型）
+    TranscribeUrl {
+        #[arg(short, long)]
+        model: String,
+        /// 音频文件的公网 URL
+        url: String,
+    },
+    /// 语音合成（文本 → 音频，sambert 系列 WebSocket）
+    Tts {
+        #[arg(short, long)]
+        model: String,
+        /// 要合成的文本
+        text: String,
+        /// 音色（默认 longanhuan_v3.1）
+        #[arg(long)]
+        voice: Option<String>,
+        /// 音频格式（默认 wav）
+        #[arg(long)]
+        format: Option<String>,
+        /// 保存路径
+        #[arg(long)]
+        save: Option<PathBuf>,
+    },
     Image {
         #[command(subcommand)]
         action: ImageAction,
@@ -526,6 +549,46 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", result.text);
             if let Some(confidence) = result.confidence {
                 eprintln!("Confidence: {:.2}", confidence);
+            }
+        }
+
+        Commands::TranscribeUrl { model, url } => {
+            let client = build_client(false);
+            if let Err(msg) = check_daemon(&client).await {
+                eprintln!("{}", msg);
+                std::process::exit(1);
+            }
+            let result = client.transcribe_url(&model, &url).await?;
+            println!("{}", result.text);
+        }
+
+        Commands::Tts {
+            model,
+            text,
+            voice,
+            format,
+            save,
+        } => {
+            let client = build_client(false);
+            if let Err(msg) = check_daemon(&client).await {
+                eprintln!("{}", msg);
+                std::process::exit(1);
+            }
+            let result = client
+                .tts_create(&model, &text, voice.as_deref(), format.as_deref())
+                .await?;
+            if let Some(data) = &result.audio_data {
+                if let Some(path) = save {
+                    std::fs::write(&path, data)?;
+                    println!("saved: {} ({} bytes)", path.display(), data.len());
+                } else {
+                    // 保存到当前目录
+                    let filename = format!("{}.{}", "output", format.unwrap_or("wav"));
+                    std::fs::write(&filename, data)?;
+                    println!("saved: {} ({} bytes)", filename, data.len());
+                }
+            } else if let Some(url) = &result.url {
+                println!("{}", url);
             }
         }
 
