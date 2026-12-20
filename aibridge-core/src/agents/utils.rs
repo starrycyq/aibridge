@@ -29,8 +29,8 @@ pub fn extract_response_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
 }
 
 pub fn merge_tags(base: Vec<String>, additional: Vec<String>) -> Vec<String> {
-    let mut merged = base;
-    for tag in additional {
+    let mut merged = Vec::with_capacity(base.len() + additional.len());
+    for tag in base.into_iter().chain(additional.into_iter()) {
         if !merged.contains(&tag) {
             merged.push(tag);
         }
