@@ -247,7 +247,7 @@ impl TTSProvider for BailianVoiceProvider {
         use futures_util::{SinkExt, StreamExt};
         use tokio_tungstenite::connect_async;
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-        use tokio_tungstenite::tungstenite::http;
+        use tokio_tungstenite::tungstenite::Message;
 
         let host = self
             .base_url
@@ -255,21 +255,22 @@ impl TTSProvider for BailianVoiceProvider {
             .unwrap_or(&self.base_url);
         let ws_url = format!("wss://{}/api-ws/v1/inference", host);
 
-        // 用 Authorization header 认证（不是 URL 参数）
-        let mut request =
-            ws_url
-                .parse::<http::Request<http::Body>>()
-                .map_err(|e| AiError::ProviderError {
-                    provider: "tongyi".into(),
-                    message: format!("ws url parse: {}", e),
-                })?;
+        // 用 Authorization header 认证
+        let mut request = ws_url
+            .into_client_request()
+            .map_err(|e| AiError::ProviderError {
+                provider: "tongyi".into(),
+                message: format!("ws url: {}", e),
+            })?;
         request.headers_mut().insert(
             "Authorization",
-            http::HeaderValue::from_str(&format!("Bearer {}", self.api_key)).map_err(|e| {
-                AiError::ProviderError {
-                    provider: "tongyi".into(),
-                    message: format!("auth header: {}", e),
-                }
+            tokio_tungstenite::tungstenite::http::HeaderValue::from_str(&format!(
+                "Bearer {}",
+                self.api_key
+            ))
+            .map_err(|e| AiError::ProviderError {
+                provider: "tongyi".into(),
+                message: format!("auth header: {}", e),
             })?,
         );
 
