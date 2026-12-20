@@ -37,7 +37,7 @@ pub fn default_model(provider: &str) -> &'static str {
         "anthropic" => "claude-sonnet-4-20250514",
         "deepseek" => "deepseek-chat",
         "qwen" | "tongyi" => "glm-5.4",
-        "zhipu" => "glm-4-flash",
+        "zhipu" => "glm-4.7-flash",
         "agnes" => "agnes-2.5-flash",
         "groq" => "llama-3.3-70b-versatile",
         "modelscope" => "XingChen-AGI/Xing4.0-29B-A4B",
