@@ -1,3 +1,9 @@
+pub mod client;
+pub mod error;
+pub mod identifier;
+pub mod message;
+pub mod provider;
+pub mod providers;
 pub mod tracing;
 
 pub use client::{Client, ClientBuilder, ClientMode, DaemonEndpoint};

@@ -100,10 +100,7 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
     ("edenai", "https://api.edenai.run/v2"),
     ("inception", "https://api.inceptionlabs.ai/v1"),
     ("watsonx", "https://us-south.ml.cloud.ibm.com/ml/v1"),
-    (
-        "modelscope",
-        "https://api-inference.modelscope.cn/v1",
-    ),
+    ("modelscope", "https://api-inference.modelscope.cn/v1"),
     ("volc", "https://ark.cn-beijing.volces.com/api/v3"),
     ("hunyuan", "https://api.hunyuan.cloud.tencent.com/v1"),
     ("teleai", "https://api-maas.teleai.com.cn/v1"),
