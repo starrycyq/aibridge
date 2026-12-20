@@ -257,7 +257,7 @@ async fn build_context() -> CtxInfo {
                 }
                 let mut info = ctx_from_keys(&keys);
                 info.daemon_running = true;
-                info.daemon_url = Some(url);
+                info.daemon_url = Some(url.clone());
                 if let Some(first) = info.providers.first() {
                     info.default_model =
                         Some(format!("{}:{}", first.provider, first.default_model));
@@ -278,7 +278,10 @@ async fn build_context() -> CtxInfo {
     let keys: Vec<(String, String, Option<String>)> = ks
         .list_masked()
         .into_iter()
-        .map(|(p, masked)| (p, masked, ks.get(&p).and_then(|c| c.base_url.clone())))
+        .map(|(p, masked)| {
+            let base_url = ks.get(&p).and_then(|c| c.base_url.clone());
+            (p, masked, base_url)
+        })
         .collect();
     ctx_from_keys(&keys)
 }
