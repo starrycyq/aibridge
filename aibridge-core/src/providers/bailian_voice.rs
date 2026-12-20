@@ -297,10 +297,17 @@ impl TTSProvider for BailianVoiceProvider {
         let mut audio_data: Vec<u8> = Vec::new();
 
         loop {
-            let msg = read.next().await.map_err(|e| AiError::ProviderError {
-                provider: "tongyi".into(),
-                message: format!("ws recv: {}", e),
-            })?;
+            let msg = read
+                .next()
+                .await
+                .ok_or_else(|| AiError::ProviderError {
+                    provider: "tongyi".into(),
+                    message: "ws stream ended".into(),
+                })??
+                .map_err(|e| AiError::ProviderError {
+                    provider: "tongyi".into(),
+                    message: format!("ws recv: {}", e),
+                })?;
 
             use tokio_tungstenite::tungstenite::Message;
 
