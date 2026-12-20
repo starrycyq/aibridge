@@ -103,6 +103,10 @@ let resp = client
 cargo test --workspace
 ```
 
+## 维护
+
+人类维护者 + AI 贡献者协作维护，CI 是合并门禁。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
