@@ -35,6 +35,9 @@ pub fn default_model(provider: &str) -> &'static str {
         "agnes" => "agnes-2.5-flash",
         "groq" => "llama-3.3-70b-versatile",
         "modelscope" => "XingChen-AGI/Xing4.0-29B-A4B",
+        "volc" => "doubao-pro-32k",
+        "hunyuan" => "hunyuan-turbos-latest",
+        "teleai" => "Xing4.1-Preview",
         _ => "default",
     }
 }
@@ -72,6 +75,9 @@ pub const PROVIDER_ENV_MAP: &[(&str, &str)] = &[
     ("zhipu", "ZHIPU_API_KEY"),
     ("agnes", "AGNES_API_KEY"),
     ("modelscope", "MODELSCOPE_API_KEY"),
+    ("volc", "VOLC_API_KEY"),
+    ("hunyuan", "HUNYUAN_API_KEY"),
+    ("teleai", "TELEAI_API_KEY"),
 ];
 
 pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
@@ -95,14 +101,12 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
     ("inception", "https://api.inceptionlabs.ai/v1"),
     ("watsonx", "https://us-south.ml.cloud.ibm.com/ml/v1"),
     (
-        "tongyi",
-        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "modelscope",
+        "https://api-inference.modelscope.cn/v1",
     ),
-    ("mistral", "https://api.mistral.ai/v1"),
-    ("cohere", "https://api.cohere.ai/v1"),
-    ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
-    ("agnes", "https://apihub.agnes-ai.com/v1"),
-    ("modelscope", "https://api-inference.modelscope.cn/v1"),
+    ("volc", "https://ark.cn-beijing.volces.com/api/v3"),
+    ("hunyuan", "https://api.hunyuan.cloud.tencent.com/v1"),
+    ("teleai", "https://api-maas.teleai.com.cn/v1"),
 ];
 
 const OPENAI_COMPAT_PROVIDERS: &[&str] = &[
@@ -130,6 +134,9 @@ const OPENAI_COMPAT_PROVIDERS: &[&str] = &[
     "zhipu",
     "agnes",
     "modelscope",
+    "volc",
+    "hunyuan",
+    "teleai",
 ];
 
 #[allow(dead_code)]
