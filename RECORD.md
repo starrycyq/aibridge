@@ -78,4 +78,17 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 - "开源前四问"的方法论——它问倒了通用设想，也适用于任何"我想开源这个"的时刻；
 - 一条教训：**库思维的代码，换语言重写一遍不会自动变成产品；"我自己用过吗"是最狠的验收标准。**
 
+## 七、2026-12-20：能用了——CLI 默认走 daemon + ctx 命令
+
+真实使用场景倒逼的一次收口：key 配一次，调用方（agent、流水线）永远不碰 key。
+
+- CLI 的 chat/stream/run 默认 `auto_daemon()`：发现 daemon 就自动转发（key 从 keys.json 取），没发现就给可执行的报错提示；`--direct` 逃生舱直连 provider
+- 新增 `aibridge ctx`：一行交付全部上下文（daemon 地址、已配 provider 脱敏清单、默认模型、调用示例）；`--shell` 输出可直接 source 的 export 片段
+- daemon 模式的 HTTP 客户端无条件绕过系统代理（本地请求不该走代理）
+- 开源前准备：README、LICENSE（MIT）、CI（fmt + check + test）
+- CI 过程中修掉的问题：ctx 两处借用错误（url/p move 后借用）、merge_tags 补齐 base 内部去重（集成测试此前从未跑过，此前"全绿"只覆盖 --lib）
+- 子智能体审查抓出 4 个真问题（--direct 失效、/keys 解析错误、no_proxy 静默失效、CORTEX_DAEMON 残留），全部修复后才推送
+
+最终实测（2026-12-20，CI）：fmt ✓、check ✓、test 全过（core lib 101 + CLI 3 + 集成 11）。
+
 > AI生成
