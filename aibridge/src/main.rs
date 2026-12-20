@@ -758,8 +758,9 @@ async fn main() -> anyhow::Result<()> {
                     eprintln!("{}", msg);
                     std::process::exit(1);
                 }
+                let mode = mode.unwrap_or_else(|| "text".to_string());
                 let result = client
-                    .videos_create(&model, &prompt, mode.as_deref(), None, None, None)
+                    .videos_create(&model, &prompt, Some(&mode), None, None, None)
                     .await?;
                 let video_id = result
                     .video_id
