@@ -542,14 +542,38 @@ impl Client {
         model: &str,
         audio_url: &str,
     ) -> Result<TranscriptionResult> {
-        let (provider_key, model_name) = Self::parse_model(model)?;
-        let config = self
-            .provider_configs
-            .get(&provider_key)
-            .cloned()
-            .unwrap_or_default();
-        let provider = crate::providers::bailian_voice::BailianVoiceProvider::new(config)?;
-        provider.transcribe_url(&model_name, audio_url).await
+        match &self.mode {
+            ClientMode::Daemon { base_url } => {
+                let body = serde_json::json!({ "model": model, "url": audio_url });
+                let resp = self
+                    .http_client
+                    .post(format!("{}/v1/transcriptions", base_url))
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+                let status = resp.status();
+                let text = resp
+                    .text()
+                    .await
+                    .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+                if !status.is_success() {
+                    return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, text)));
+                }
+                serde_json::from_str::<TranscriptionResult>(&text)
+                    .map_err(|e| AiError::DaemonHttp(format!("parse: {}", e)))
+            }
+            ClientMode::Direct => {
+                let (provider_key, model_name) = Self::parse_model(model)?;
+                let config = self
+                    .provider_configs
+                    .get(&provider_key)
+                    .cloned()
+                    .unwrap_or_default();
+                let provider = crate::providers::bailian_voice::BailianVoiceProvider::new(config)?;
+                provider.transcribe_url(&model_name, audio_url).await
+            }
+        }
     }
 
     /// TTS：语音合成（文本 → 音频）
@@ -560,16 +584,57 @@ impl Client {
         voice: Option<&str>,
         format: Option<&str>,
     ) -> Result<crate::providers::TTSResult> {
-        let (provider_key, model_name) = Self::parse_model(model)?;
-        let config = self
-            .provider_configs
-            .get(&provider_key)
-            .cloned()
-            .unwrap_or_default();
-        let provider = crate::providers::create_voice_provider(&provider_key, config)?;
-        provider
-            .tts_create(&model_name, text, voice, format, None)
-            .await
+        match &self.mode {
+            ClientMode::Daemon { base_url } => {
+                let mut body = serde_json::json!({ "model": model, "text": text });
+                if let Some(v) = voice {
+                    body["voice"] = serde_json::json!(v);
+                }
+                if let Some(f) = format {
+                    body["format"] = serde_json::json!(f);
+                }
+                let resp = self
+                    .http_client
+                    .post(format!("{}/v1/audio/speech", base_url))
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+                let status = resp.status();
+                let text = resp
+                    .text()
+                    .await
+                    .map_err(|e| AiError::DaemonHttp(e.to_string()))?;
+                if !status.is_success() {
+                    return Err(AiError::DaemonHttp(format!("HTTP {}: {}", status, text)));
+                }
+                let parsed: serde_json::Value = serde_json::from_str(&text)
+                    .map_err(|e| AiError::DaemonHttp(format!("parse: {}", e)))?;
+                let audio_b64 = parsed["audio"]
+                    .as_str()
+                    .ok_or_else(|| AiError::DaemonHttp("no audio in response".into()))?;
+                use base64::Engine;
+                let data = base64::engine::general_purpose::STANDARD
+                    .decode(audio_b64)
+                    .map_err(|e| AiError::DaemonHttp(format!("b64 decode: {}", e)))?;
+                Ok(crate::providers::TTSResult {
+                    url: None,
+                    audio_data: Some(data),
+                })
+            }
+            ClientMode::Direct => {
+                let (provider_key, model_name) = Self::parse_model(model)?;
+                let config = self
+                    .provider_configs
+                    .get(&provider_key)
+                    .cloned()
+                    .unwrap_or_default();
+                let provider = crate::providers::create_voice_provider(&provider_key, config)?;
+                provider
+                    .tts_create(&model_name, text, voice, format, None)
+                    .await
+            }
+        }
     }
 
     pub fn supported_providers() -> Vec<&'static str> {
