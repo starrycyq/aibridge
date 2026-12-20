@@ -8,6 +8,7 @@ pub mod image;
 pub mod mistral;
 pub mod modelscope_image;
 pub mod openai_compat;
+pub mod teleai_video;
 pub mod video;
 
 mod aws;
@@ -26,6 +27,7 @@ use crate::providers::image::AgnesImageProvider;
 use crate::providers::mistral::MistralProvider;
 use crate::providers::modelscope_image::ModelScopeImageProvider;
 use crate::providers::openai_compat::OpenAiCompatProvider;
+use crate::providers::teleai_video::TeleaiVideoProvider;
 use crate::providers::video::AgnesVideoProvider;
 
 /// 每个 provider 的默认模型（UI 模型下拉只能拿到 "provider:*"，服务端展开为真实模型名）
@@ -272,6 +274,7 @@ pub fn create_video_provider(
 
     match provider_key {
         "agnes" => Ok(Box::new(AgnesVideoProvider::new(config)?)),
+        "teleai" => Ok(Box::new(TeleaiVideoProvider::new(config)?)),
         other => Err(AiError::ProviderNotFound {
             provider: other.into(),
             available: "agnes".into(),
