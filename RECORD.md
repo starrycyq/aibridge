@@ -124,4 +124,12 @@ Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着�
 - **生图**：兼容端点 `/v1/images/generations` 是 404——百炼生图走 DashScope 原生端点 `POST /api/v1/services/aigc/multimodal-generation/generation`（**同步**，qwen-image 系列），请求体是 messages 结构（不是 prompt 直传），响应 `output.choices[0].message.content[0].image` 为 URL——实测秒级到分钟级返回
 - **教训**：探测顺序很重要——先兼容端点（404）→ 官方文档 V1 异步端点（url error）→ V2 文档发现 multimodal-generation 同步端点才对。文档示例与模型实际支持不一致时，以实测为准
 
+## 十二、2026-12-20：接入天翼 teleai（第四家 provider）+ 百炼语音
+
+用户提供天翼 key。探测结论：
+
+- **文本**：`api-maas.teleai.com.cn/v1` OpenAI 兼容。模型列表含 `xing4.1-preview`（星辰语义大模型，中电信人工智能科技有限公司）、`xing4.0-29b-a4b`、`xing4.0-29b-intent`（文本）；`xing-vl2.0`（视觉，走 chat/completions 带图片）；`Xing-Video2.1`（视频，协议 `video_synthesis`）。实测 `xing4.1-preview` 文本 chat + `xing-vl2.0` 视觉均通过；默认模型校准为 `xing4.1-preview`
+- **视频**：`Xing-Video2.1` 端点所有路径变体均 404（内部路由 `/aipaas/lm/api/plan/v1/...` 不可公开探测），暂不接入——保留注册表，待端点公开后补
+- **百炼语音**（同批完成）：ASR `paraformer-v2` 异步 HTTP 任务流实测通过（正确转写示例音频）；TTS `sambert` WebSocket 协议按官方文档实现（task_group/task/function、streaming=out、参数在 parameters），协议正确（task-started 事件收到）但免费额度耗尽（AllocationQuota.FreeTierOnly）
+
 > AI生成
