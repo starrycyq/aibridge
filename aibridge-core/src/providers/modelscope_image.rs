@@ -8,9 +8,10 @@ use crate::error::{AiError, Result};
 use crate::message::ImageResult;
 use crate::provider::{ImageProvider, ProviderConfig};
 
-/// ModelScope（魔搭）图像生成：POST /v1/images/generations（X-ModelScope-Async-Mode: true）
-/// 异步任务 → GET /v1/tasks/{task_id}（X-ModelScope-Task-Type: image_generation）轮询
-/// 完成后 output_images[0] 为图片 URL
+/// ModelScope（魔搭）图像生成：POST /v1/images/generations（提交即返回 task_id）
+/// 轮询 GET /v1/tasks/{task_id}（X-ModelScope-Task-Type: image_generation）直到 SUCCEED
+/// 最终 output_images[0] 为图片 URL（顶层或 outputs 内层均兼容）
+/// 实测：任务耗时可达数分钟，轮询超时 300s
 pub struct ModelScopeImageProvider {
     api_key: String,
     base_url: String,
@@ -33,6 +34,9 @@ struct MsTaskResponse {
     #[serde(default)]
     task_id: Option<String>,
     task_status: String,
+    /// 最终结果可能在顶层（实测），也可能在 outputs 里——两处都解析
+    #[serde(default)]
+    output_images: Vec<String>,
     #[serde(default)]
     outputs: MsOutputs,
 }
@@ -41,6 +45,14 @@ struct MsTaskResponse {
 struct MsOutputs {
     #[serde(default)]
     output_images: Vec<String>,
+}
+
+impl MsTaskResponse {
+    fn image_urls(&self) -> Vec<String> {
+        let mut urls = self.output_images.clone();
+        urls.extend(self.outputs.output_images.clone());
+        urls
+    }
 }
 
 impl ModelScopeImageProvider {
@@ -63,7 +75,7 @@ impl ModelScopeImageProvider {
         })
     }
 
-    /// 轮询任务直到 SUCCEED / FAILED / 超时
+    /// 轮询任务直到 SUCCEED / FAILED / 超时（实测任务耗时可达数分钟）
     async fn poll_until_done(&self, task_id: &str, timeout: Duration) -> Result<MsTaskResponse> {
         let deadline = std::time::Instant::now() + timeout;
         loop {
@@ -132,7 +144,6 @@ impl ImageProvider for ModelScopeImageProvider {
             .http
             .post(format!("{}/images/generations", self.base_url))
             .bearer_auth(&self.api_key)
-            .header("X-ModelScope-Async-Mode", "true")
             .json(&body);
 
         for (k, v) in &self.extra_headers {
@@ -206,11 +217,21 @@ mod tests {
 
     #[test]
     fn test_ms_task_response_succeed_with_image() {
+        // 实测最终响应形态：output_images 在顶层
         let r: MsTaskResponse = serde_json::from_str(
-            r#"{"task_id":"t3","task_status":"SUCCEED","outputs":{"output_images":["https://x/a.png"]}}"#,
+            r#"{"task_id":"t3","task_status":"SUCCEED","output_images":["https://x/a.png"]}"#,
         )
         .unwrap();
-        assert_eq!(r.outputs.output_images.len(), 1);
-        assert_eq!(r.outputs.output_images[0], "https://x/a.png");
+        assert_eq!(r.image_urls(), vec!["https://x/a.png".to_string()]);
+    }
+
+    #[test]
+    fn test_ms_task_response_succeed_outputs_fallback() {
+        // outputs 内层的兼容形态
+        let r: MsTaskResponse = serde_json::from_str(
+            r#"{"task_id":"t4","task_status":"SUCCEED","outputs":{"output_images":["https://x/b.png"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(r.image_urls(), vec!["https://x/b.png".to_string()]);
     }
 }
