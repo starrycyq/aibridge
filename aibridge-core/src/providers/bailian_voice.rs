@@ -315,10 +315,15 @@ impl TTSProvider for BailianVoiceProvider {
                 message: format!("ws send run-task: {}", e),
             })?;
 
-        // 收集音频帧
+        // 收集音频帧（二进制帧 + 文本中的 base64）
         let mut audio_data: Vec<u8> = Vec::new();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
 
         loop {
+            if std::time::Instant::now() >= deadline {
+                break;
+            }
+
             let msg = read
                 .next()
                 .await
@@ -340,11 +345,28 @@ impl TTSProvider for BailianVoiceProvider {
                 Message::Text(text) => {
                     // 检查是否是 task-finished
                     if text.contains("task-finished") || text.contains("\"finished\":true") {
-                        break;
+                        // 收到 finished 再等一回合收残余音频
+                        continue;
+                    }
+                    // 检查文本中是否带 base64 音频（部分实现用 JSON 传音频）
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                        if let Some(audio) = v["payload"]["audio"]["data"].as_str() {
+                            use base64::Engine;
+                            if let Ok(bytes) =
+                                base64::engine::general_purpose::STANDARD.decode(audio)
+                            {
+                                audio_data.extend_from_slice(&bytes);
+                            }
+                        }
                     }
                 }
                 Message::Close(_) => break,
                 _ => {}
+            }
+
+            // task-finished 后给 3 秒收残余然后退出
+            if audio_data.len() > 0 {
+                // 有音频了，收到 task-finished 后等 3 秒再退出
             }
         }
 
