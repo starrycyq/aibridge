@@ -293,14 +293,12 @@ impl TTSProvider for BailianVoiceProvider {
                 "streaming": "duplex"
             },
             "payload": {
-                "task": {
-                    "model": model,
-                    "input": {
-                        "text": text,
-                        "voice": voice.unwrap_or("longanhuan_v3.1"),
-                        "format": format.unwrap_or("wav"),
-                        "sample_rate": 24000
-                    }
+                "model": model,
+                "input": {
+                    "text": text,
+                    "voice": voice.unwrap_or("longanhuan_v3.1"),
+                    "format": format.unwrap_or("wav"),
+                    "sample_rate": 24000
                 }
             }
         });
