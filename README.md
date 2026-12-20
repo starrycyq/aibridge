@@ -1,0 +1,110 @@
+# aibridge
+
+统一 LLM 客户端：一个库、一套 CLI、一个本地守护进程、一个桌面 UI，对接 30+ 家模型提供商。
+
+核心设计：**key 集中在守护进程里，调用方（脚本、agent、流水线）永远不需要碰 key。**
+
+```
+应用 / agent / 流水线
+        │  一行命令或一个 HTTP POST（零 key）
+        ▼
+   aibridge CLI / daemon HTTP API
+        │  从 keys.json 取 key
+        ▼
+   30+ 家 LLM 提供商
+```
+
+## 为什么不是"又一个 OpenAI 兼容客户端"
+
+大多数客户端把 key 放在调用方手里：脚本里写死、agent 每次被告知一遍、流水线配置里散落各处。aibridge 把 key 收拢到本地守护进程（`~/.aibridged/keys.json`），调用方只面对一个稳定的入口：
+
+- **主 agent 调用**：`aibridge chat -m agnes:agnes-2.5-flash "问题"` —— 不需要 key、不需要端口、不需要写脚本
+- **程序化调用**：`POST http://127.0.0.1:18923/v1/chat/completions` —— 标准 OpenAI 请求格式，代码里只有一个 URL
+- **换 key 只改一处**：keys.json 里改，调用方零改动
+
+## 快速开始
+
+```powershell
+cargo build --release
+
+# 1. 配 key（只需一次；daemon 在跑就经 daemon 写，否则写本地 keys.json）
+aibridge key set agnes sk-xxxx
+
+# 2. 起 daemon（CLI 会自动发现它：~/.aibridged/port）
+aibridge daemon start
+
+# 3. 用
+aibridge chat -m agnes:agnes-2.5-flash "你好"
+```
+
+### 给 agent 一行交付上下文
+
+```powershell
+aibridge ctx           # JSON：daemon 地址、已配 provider（脱敏）、默认模型、调用示例
+aibridge ctx --shell   # 可直接 source 的 export AIBRIDGE_* 片段
+```
+
+agent 的约定一句话：**需要外部 LLM 时，先 `aibridge ctx` 拿上下文，再 `aibridge chat -m <provider>:<model> "<问题>"`。**
+
+### 程序化调用（LLM 流水线）
+
+daemon 暴露标准 OpenAI 兼容端点，key 由服务端注入：
+
+```bash
+curl http://127.0.0.1:18923/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "agnes-2.5-flash", "messages": [{"role": "user", "content": "你好"}]}'
+```
+
+裸模型名会自动用第一个配了 key 的 provider；`provider:*` 会展开为该 provider 的默认模型。
+
+## 命令一览
+
+| 命令 | 说明 |
+|---|---|
+| `aibridge chat` | 对话（默认走 daemon，`--direct` 直连，`--json` 输出原始响应） |
+| `aibridge stream` | 流式输出 |
+| `aibridge run` | agent 循环（max_turns + 上下文自动压缩） |
+| `aibridge ctx` | 给调用方一行交付全部上下文 |
+| `aibridge transcribe` | 语音转写（Deepgram） |
+| `aibridge daemon start/status/stop` | 守护进程 |
+| `aibridge key set/list` | key 管理（脱敏显示） |
+| `aibridge providers` | 支持的 30+ provider 清单 |
+
+## 架构
+
+Rust workspace，四个 crate：
+
+| crate | 职责 |
+|---|---|
+| `aibridge-core` | 核心库：Client、30+ provider（含 anthropic/gemini/cohere/mistral/aws-bedrock/deepgram 原生协议）、agent 循环、工具注册与策略、tracing、C FFI |
+| `aibridge` | CLI |
+| `aibridged` | 守护进程：HTTP API、key_store、session、audit、usage、fallback |
+| `aibridge-ui` | Tauri + Svelte 桌面端（聊天 / 密钥 / 模型 / 审计 / 用量） |
+
+## 作为库使用
+
+```rust
+use aibridge_core::Client;
+
+// 自动发现 daemon（~/.aibridged/port），key 由 daemon 注入
+let client = Client::builder().auto_daemon().build();
+
+let resp = client
+    .chat_completions_create("agnes:agnes-2.5-flash", vec![ChatMessage::user("你好")], None, None, None, None)
+    .await?;
+```
+
+也提供 C FFI（`aibridge_client_new` / `aibridge_chat`），其他语言可调用。
+
+## 测试
+
+```powershell
+cargo test --workspace
+```
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。
+
+> AI生成

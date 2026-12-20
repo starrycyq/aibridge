@@ -1,0 +1,23 @@
+[package]
+name = "aibridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified LLM CLI — 30+ providers, one API"
+
+[[bin]]
+name = "aibridge"
+path = "src/main.rs"
+
+[dependencies]
+aibridge-core = { path = "../aibridge-core", features = ["cli"] }
+aibridged = { path = "../aibridged" }
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+futures = "0.3"
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }

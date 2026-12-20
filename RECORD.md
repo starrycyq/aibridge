@@ -1,0 +1,81 @@
+# aibridge · 开发纪实
+
+> 本文记录 aibridge（原 cortex 双线：Go 原型 + Rust 重写）的完整过程：库思维的起点、通用幻觉的破灭、开源前的实测修复与全量审查。
+> 它是 lab 合集的档案卡之一。
+
+---
+
+## 一、起点：库思维
+
+aibridge 的起点不是"做一个网关产品"，是一个朴素的重复痛点：**每次做 AI 应用都要重写一遍同样的 agent 模块**。我想专门写一个模块，让桌面上那些私有的应用都能通过它获得 agent 能力——"一应用一模块"的库思维。
+
+那个时候我还发现：让通用 agent 做受限的事是有边界的——LLM 只能输出代码文本，真正执行要靠外部工具（有了 ffmpeg，LLM 才有了组装视频的能力）。后来每个 agent 工具的安装包都开始自带基础工具。结论：**把确定性事情做成 CLI 应用、暴露命令，让通用 agent 直接调用，可能更稳当**——这条直觉后来在 simpleai 和 opengenerate 反复被验证。
+
+## 二、cortex_go：最早的形态
+
+最早那遍是 Go：网关 + 聊天客户端，从"一应用一模块"的库思维出发。它还有一个隐藏依赖：`filetools.exe`（外部 Rust 二进制）——工具能力并不在自己手里。这让它**无法独立复现**：离开那个私有 exe 就跑不起来。这是它不适合作为开源主体的直接原因（构建通过：`go build ./...`）。2026-12 已删除。
+
+## 三、cortex_rs → aibridge：同一设计，换一门语言
+
+为什么又用 Rust 写一遍？还是库思维：想着开源出去，不同语言的人都能用到这个库。
+
+Tauri UI 是我主导设计、AI 执行的，验收标准其实就是"我看着还行"，并没有深入。
+
+2026-12 改名：cortex_rs → aibridge，四个 crate 同步改名（cortex-core → aibridge-core、cortexd → aibridged、cortex → aibridge、cortex-ui → aibridge-ui）。
+
+## 四、开源前四问：通用幻觉的破灭
+
+我真的认真考虑把 cortex_rs 开源的时候，开始拷问自己四个问题：**它是什么？它解决什么？怎么解决的？我自己用过吗？**
+
+刨析到最后发现通用真的很难——最基本的，我自己都没有那么多 API 额度，连我自己都没办法把它的所有功能都跑一遍。这四个问题问倒了整个"通用 agent 平台"的设想。
+
+## 五、2026-12：开源前实测修复 + 全量审查
+
+按"demo 可跑、无明显错误"的标准实测，修掉两处硬伤：
+
+1. **流式按 TCP 包解析 SSE（真 bug）**：`openai_compat.rs` 对每个 `bytes_stream` 分片单独 `lines()`，JSON 被切包就整段丢弃——长回答随机少字。改为 `Arc<Mutex<BytesMut>>` 跨包缓冲、按行解析。
+2. **UI 下发的 `provider:*` 原样发给上游（真 bug）**：模型下拉只能拿到 "provider:*" 占位，上游收到 `model:"*"` 必然失败。新增 `providers::default_model()` 默认模型表，服务端 `expand_model_label` 把 `provider:*` / 裸 provider 展开为真实模型名。
+3. 实测更正一处审计误判：daemon 的 `/agent` 端点其实**已正确**从 key_store 取配置（此前记的"绕过 key_store"是 CLI `cortex run` 路径的问题，CLI 无守护进程时只能靠环境变量，属可接受设计）。
+
+随后做了一轮全量审查，逐 provider 核查接口地址、请求格式、响应解析，发现并修复 9 个问题：
+
+**严重（功能性 bug）**：
+1. 四个 provider 的 streaming 没做跨包缓冲（anthropic/gemini/mistral/client daemon）——跟 openai_compat 修过的同类 bug，全部补齐
+2. aws.rs 的 SigV4 签名是假的（只返回 Bearer token）——实现真实 SigV4 签名（hmac + sha2）
+3. server.rs daemon 模式 tools/temperature/max_tokens 不传给 provider——补齐请求体解析和转发
+
+**中等（潜在 bug）**：
+4. anthropic.rs 多条 system 消息只取最后一条——改为合并
+5. anthropic.rs streaming 忽略 tool_use 增量——补 ContentBlockStart 发 tool_call 开头、ContentDelta::InputJson 发参数增量
+6. gemini.rs system_instruction 带 role="user"——去掉 role（Gemini API 不应有 role）
+7. gemini.rs finish_reason "TOOL_CALLS" 永不命中——改为检测 functionCall part 判定
+8. 所有 provider HTTP Client 没有 timeout——全部加 120s timeout
+
+**轻微**：
+9. CORTEX_DAEMON 环境变量名漏改——改为 AIBRIDGE_DAEMON
+
+随后实测 agent 循环，发现并修复：
+10. **runner.rs 创建 provider 时用 `ProviderConfig::default()` 忽略 client 配置**——agent 循环拿不到 API key，改为 `client.get_provider()` 从 client 配置取
+11. **CLI `-m` 参数冲突**（model 和 max_turns 抢同一个短选项）——max_turns 改为 `-t`
+12. **三个 daemon env var 测试并行竞态**——合并为一个测试
+
+新增功能：
+- **上下文自动压缩**：agent 循环每轮检查 messages token 估算，超 4000 阈值时保留 system + 首条 user + 最近 8 条，中间折叠成摘要（截断到 2000 字符），避免长对话超 token 限制
+- **新增 Agnes AI provider**：base URL `https://apihub.agnes-ai.com/v1`，OpenAI 兼容，已加入 provider 表和 default_model
+
+**最终实测（2026-12-07）**：
+
+| 项 | 结果 |
+|---|---|
+| `cargo check --workspace` | 通过（4 个 crate） |
+| `cargo test -p aibridge-core --lib` | 101 全部通过（含 3 个压缩测试） |
+| `cargo test -p aibridged --lib` | 28 全部通过 |
+| agent 循环实测（Agnes AI） | 通过，LLM 正常返回 |
+
+## 六、留下什么
+
+- cortex_go 的 provider 配置表（34 家 base_url 与模型清单）——已迁入 aibridge-core，双线里唯一值得复用的资产；
+- "开源前四问"的方法论——它问倒了通用设想，也适用于任何"我想开源这个"的时刻；
+- 一条教训：**库思维的代码，换语言重写一遍不会自动变成产品；"我自己用过吗"是最狠的验收标准。**
+
+> AI生成
