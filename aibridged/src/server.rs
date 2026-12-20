@@ -18,7 +18,7 @@ use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use aibridge_core::client::Client;
 use aibridge_core::message::{ChatMessage, Tool, ToolCall};
-use aibridge_core::provider::{ProviderConfig, ProviderFactory};
+use aibridge_core::provider::{ImageProvider, ProviderConfig, ProviderFactory, VideoProvider};
 use aibridge_core::providers;
 
 use crate::audit::{AuditEntry, AuditLog};

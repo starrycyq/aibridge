@@ -8,7 +8,9 @@ use serde::Serialize;
 
 use crate::error::{AiError, Result};
 use crate::message::*;
-use crate::provider::{AudioProvider, Provider, ProviderConfig, ProviderFactory};
+use crate::provider::{
+    AudioProvider, ImageProvider, Provider, ProviderConfig, ProviderFactory, VideoProvider,
+};
 
 /// SDK 运行模式
 #[derive(Debug, Clone)]
