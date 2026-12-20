@@ -303,7 +303,7 @@ impl TTSProvider for BailianVoiceProvider {
                 .ok_or_else(|| AiError::ProviderError {
                     provider: "tongyi".into(),
                     message: "ws stream ended".into(),
-                })??
+                })?
                 .map_err(|e| AiError::ProviderError {
                     provider: "tongyi".into(),
                     message: format!("ws recv: {}", e),
