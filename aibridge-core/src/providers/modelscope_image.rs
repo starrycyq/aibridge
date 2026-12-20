@@ -173,15 +173,23 @@ impl ImageProvider for ModelScopeImageProvider {
         let done = self
             .poll_until_done(&task_id, Duration::from_secs(600))
             .await?;
-        let url = done
-            .outputs
-            .output_images
-            .into_iter()
-            .next()
-            .ok_or_else(|| AiError::ProviderError {
-                provider: "modelscope".into(),
-                message: "task SUCCEED but no output_images".into(),
-            })?;
+
+        // SUCCEED 与 output_images 之间可能有极短竞态：重试几轮再报错
+        let mut url = done.image_urls().into_iter().next();
+        for _ in 0..5 {
+            if url.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let retry = self
+                .poll_until_done(&task_id, Duration::from_secs(30))
+                .await?;
+            url = retry.image_urls().into_iter().next();
+        }
+        let url = url.ok_or_else(|| AiError::ProviderError {
+            provider: "modelscope".into(),
+            message: "task SUCCEED but no output_images".into(),
+        })?;
 
         Ok(ImageResult {
             url: Some(url),
