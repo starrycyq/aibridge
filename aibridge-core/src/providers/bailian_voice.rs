@@ -246,8 +246,8 @@ impl TTSProvider for BailianVoiceProvider {
     ) -> Result<TTSResult> {
         use futures_util::{SinkExt, StreamExt};
         use tokio_tungstenite::connect_async;
-        use tungstenite::client::IntoClientRequest;
-        use tungstenite::http;
+        use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+        use tokio_tungstenite::tungstenite::http;
 
         let host = self
             .base_url
