@@ -108,8 +108,8 @@ impl VideoProvider for TeleaiVideoProvider {
     ) -> Result<VideoResult> {
         // 天翼视频：duration 用 f64，resolution/ratio 在 parameters
         let mut params = VideoParameters {
-            resolution: Some("720P"),
-            ratio: Some("16:9"),
+            resolution: Some("720P".to_string()),
+            ratio: Some("16:9".to_string()),
             duration: Some(5.0),
         };
         if let Some(e) = extra {
