@@ -4,6 +4,7 @@ pub mod deepgram;
 pub mod gemini;
 pub mod image;
 pub mod mistral;
+pub mod modelscope_image;
 pub mod openai_compat;
 pub mod video;
 
@@ -19,6 +20,7 @@ use crate::providers::gemini::GeminiProvider;
 use crate::providers::google::GoogleProvider;
 use crate::providers::image::AgnesImageProvider;
 use crate::providers::mistral::MistralProvider;
+use crate::providers::modelscope_image::ModelScopeImageProvider;
 use crate::providers::openai_compat::OpenAiCompatProvider;
 use crate::providers::video::AgnesVideoProvider;
 
@@ -32,6 +34,7 @@ pub fn default_model(provider: &str) -> &'static str {
         "zhipu" => "glm-4-flash",
         "agnes" => "agnes-2.5-flash",
         "groq" => "llama-3.3-70b-versatile",
+        "modelscope" => "XingChen-AGI/Xing4.0-29B-A4B",
         _ => "default",
     }
 }
@@ -68,6 +71,7 @@ pub const PROVIDER_ENV_MAP: &[(&str, &str)] = &[
     ("vertexai", "VERTEXAI_API_KEY"),
     ("zhipu", "ZHIPU_API_KEY"),
     ("agnes", "AGNES_API_KEY"),
+    ("modelscope", "MODELSCOPE_API_KEY"),
 ];
 
 pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
@@ -98,6 +102,7 @@ pub const PROVIDER_BASE_URLS: &[(&str, &str)] = &[
     ("cohere", "https://api.cohere.ai/v1"),
     ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
     ("agnes", "https://apihub.agnes-ai.com/v1"),
+    ("modelscope", "https://api-inference.modelscope.cn/v1"),
 ];
 
 const OPENAI_COMPAT_PROVIDERS: &[&str] = &[
@@ -124,6 +129,7 @@ const OPENAI_COMPAT_PROVIDERS: &[&str] = &[
     "azure",
     "zhipu",
     "agnes",
+    "modelscope",
 ];
 
 #[allow(dead_code)]
@@ -221,6 +227,7 @@ pub fn create_image_provider(
 
     match provider_key {
         "agnes" => Ok(Box::new(AgnesImageProvider::new(config)?)),
+        "modelscope" => Ok(Box::new(ModelScopeImageProvider::new(config)?)),
         other => Err(AiError::ProviderNotFound {
             provider: other.into(),
             available: "agnes".into(),

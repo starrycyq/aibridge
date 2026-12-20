@@ -1032,6 +1032,14 @@ mod tests {
             crate::providers::default_media_model("other"),
             "agnes-2.5-flash"
         );
+
+        #[test]
+        fn test_default_model_modelscope() {
+            assert_eq!(
+                crate::providers::default_model("modelscope"),
+                "XingChen-AGI/Xing4.0-29B-A4B"
+            );
+        }
     }
 
     #[test]
