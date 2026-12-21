@@ -32,12 +32,11 @@
     try {
       await api(`/keys`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: {
           provider: activeProvider,
           key: keyValue.trim(),
           base_url: baseUrlValue.trim() || null,
-        }),
+        },
       });
       await onRefresh();
       toast = $t("keys.saved", { p: activeProvider });

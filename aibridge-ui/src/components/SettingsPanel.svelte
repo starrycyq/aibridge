@@ -66,8 +66,7 @@
     try {
       await api(`/fallback`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: { provider, chain }),
+        body: { provider, chain },
       });
       await loadFallback();
       toast = $t("settings.fallbackSaved", { p: provider });

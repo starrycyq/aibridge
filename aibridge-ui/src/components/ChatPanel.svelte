@@ -44,57 +44,17 @@
 
       const resp = await api(`/v1/chat/completions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: { model: selectedModel, messages: msgs, stream: true }),
+        body: { model: selectedModel, messages: msgs, stream: false },
       });
 
-      if (!resp.ok || !resp.body) {
-        const text = await resp.text().catch(() => "request failed");
-        throw new Error(text);
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const data = line.slice(6).trim();
-          if (data === "[DONE]") continue;
-          try {
-            const chunk = JSON.parse(data);
-            if (chunk.error) {
-              const last = messages.length - 1;
-              messages[last] = {
-                ...messages[last],
-                content: messages[last].content + `Error: ${chunk.error}`,
-              };
-              messages = [...messages];
-              continue;
-            }
-            for (const choice of chunk.choices || []) {
-              if (choice.delta?.content) {
-                const last = messages.length - 1;
-                messages[last] = {
-                  ...messages[last],
-                  content: messages[last].content + choice.delta.content,
-                };
-                messages = [...messages];
-                scrollToBottom();
-              }
-            }
-          } catch {
-            // ignore malformed keep-alive lines
-          }
-        }
-      }
+      const content = resp.choices?.[0]?.message?.content || "";
+      const last = messages.length - 1;
+      messages[last] = {
+        ...messages[last],
+        content: messages[last].content + content,
+      };
+      messages = [...messages];
+      scrollToBottom();
     } catch (e) {
       const last = messages.length - 1;
       const existing = messages[last]?.content || "";
