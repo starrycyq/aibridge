@@ -2,42 +2,34 @@
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
+  import { http } from "@tauri-apps/plugin-http";
 
-  let { apiBase = null, onBack } = $props();
+  let { apiBase = null, keys = {}, onBack } = $props();
 
-  let models = $state([]);
-  let loading = $state(true);
-  let filter = $state("");
-  let error = $state("");
+  // 全量 provider 注册表（与 core PROVIDER_ENV_MAP 一致）
+  const ALL_PROVIDERS = [
+    { id: "agnes", label: "Agnes AI", defaultModel: "agnes-2.5-flash" },
+    { id: "modelscope", label: "魔搭 ModelScope", defaultModel: "XingChen-AGI/Xing4.0-29B-A4B" },
+    { id: "tongyi", label: "阿里百炼", defaultModel: "glm-5.4" },
+    { id: "teleai", label: "天翼 AI", defaultModel: "xing4.1-preview" },
+    { id: "volc", label: "火山引擎", defaultModel: "deepseek-v4-1-flash-261214" },
+    { id: "zhipu", label: "智谱 GLM", defaultModel: "glm-4.7-flash" },
+    { id: "xfyun", label: "讯飞星火", defaultModel: "spark-x2.6-4b" },
+    { id: "hunyuan", label: "腾讯混元", defaultModel: "hy4-flash" },
+    { id: "openai", label: "OpenAI", defaultModel: "gpt-4o" },
+    { id: "deepseek", label: "DeepSeek", defaultModel: "deepseek-chat" },
+    { id: "anthropic", label: "Anthropic", defaultModel: "claude-sonnet-4-20250514" },
+    { id: "groq", label: "Groq", defaultModel: "llama-3.3-70b-versatile" },
+  ];
 
-  async function loadModels() {
-    if (!apiBase) {
-      loading = false;
-      return;
-    }
-    loading = true;
-    error = "";
-    try {
-      const resp = await fetch(`${apiBase}/v1/models`);
-      const data = await resp.json();
-      models = data.data || [];
-    } catch (e) {
-      error = String(e);
-    }
-    loading = false;
-  }
-
-  let filtered = $derived(
-    filter.trim()
-      ? models.filter(
-          (m) =>
-            m.id.toLowerCase().includes(filter.toLowerCase()) ||
-            (m.provider || "").toLowerCase().includes(filter.toLowerCase())
-        )
-      : models
+  let configured = $derived(
+    ALL_PROVIDERS.filter((p) => keys[p.id])
+  );
+  let unconfigured = $derived(
+    ALL_PROVIDERS.filter((p) => !keys[p.id])
   );
 
-  onMount(loadModels);
+  onMount(() => {});
 </script>
 
 <div class="panel-root">
@@ -46,53 +38,82 @@
       <Icon name="back" size={18} />
     </button>
     <h1>{$t("models.title")}</h1>
-    <span class="header-sub">{$t("models.available", { n: models.length })}</span>
-    <button class="btn ghost sm" onclick={loadModels} disabled={loading}>
-      <Icon name="refresh" size={13} /> {$t("models.refresh")}
-    </button>
+    <span class="header-sub">{$t("models.summary", { configured: configured.length, total: ALL_PROVIDERS.length })}</span>
   </header>
 
   <div class="panel-content">
-    <input class="filter" type="text" bind:value={filter} placeholder={$t("models.filterPlaceholder")} />
-
-    {#if loading}
-      <div class="empty"><p>{$t("models.loading")}</p></div>
-    {:else if error}
-      <div class="empty">
-        <p>{$t("models.loadFailed")}</p>
-        <p class="hint">{error}</p>
+    <!-- 已配置 -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">{$t("models.configured", { n: configured.length })}</span>
+        <span class="tag ok">{$t("models.configuredTag")}</span>
       </div>
-    {:else if filtered.length === 0}
-      <div class="empty"><p>{$t("models.empty")}</p></div>
-    {:else}
-      <div class="model-list">
-        {#each filtered as m}
-          <div class="model-row">
-            <span class="model-icon"><Icon name="models" size={16} /></span>
-            <div class="model-info">
-              <div class="model-id mono">{m.id}</div>
-              <div class="model-provider">{m.provider}</div>
+      {#if configured.length === 0}
+        <p class="section-empty">{$t("models.noneConfigured")}</p>
+      {:else}
+        {#each configured as p}
+          <div class="provider-row">
+            <span class="provider-icon"><Icon name="models" size={16} /></span>
+            <div class="provider-info">
+              <div class="provider-name">{p.label}</div>
+              <div class="provider-id mono">{p.id}:{p.defaultModel}</div>
             </div>
+            <span class="provider-status ok">✓</span>
           </div>
         {/each}
+      {/if}
+    </section>
+
+    <!-- 未配置 -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">{$t("models.unconfigured", { n: unconfigured.length })}</span>
       </div>
-    {/if}
+      {#if unconfigured.length === 0}
+        <p class="section-empty">{$t("models.allConfigured")}</p>
+      {:else}
+        {#each unconfigured as p}
+          <div class="provider-row unconfigured">
+            <span class="provider-icon muted"><Icon name="models" size={16} /></span>
+            <div class="provider-info">
+              <div class="provider-name muted">{p.label}</div>
+              <div class="provider-id mono muted">{p.id}:{p.defaultModel}</div>
+            </div>
+            <span class="provider-status">—</span>
+          </div>
+        {/each}
+      {/if}
+    </section>
   </div>
 </div>
 
 <style>
-  .filter {
-    width: 100%;
-    margin-bottom: 16px;
+  .section {
+    margin-bottom: 24px;
   }
 
-  .model-list {
+  .section-head {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
   }
 
-  .model-row {
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .section-empty {
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 8px 0;
+  }
+
+  .provider-row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -102,17 +123,25 @@
     transition: border-color 0.15s, background 0.15s;
   }
 
-  .model-row:hover {
+  .provider-row:hover {
     background: var(--surface);
     border-color: var(--border);
   }
 
-  .model-icon {
+  .provider-row.unconfigured {
+    opacity: 0.6;
+  }
+
+  .provider-icon {
     color: var(--accent);
     display: flex;
   }
 
-  .model-info {
+  .provider-icon.muted {
+    color: var(--text-2);
+  }
+
+  .provider-info {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -120,13 +149,29 @@
     gap: 2px;
   }
 
-  .model-id {
+  .provider-name {
     font-size: 13px;
     color: var(--text);
+    font-weight: 500;
   }
 
-  .model-provider {
+  .provider-name.muted {
+    color: var(--text-2);
+    font-weight: 400;
+  }
+
+  .provider-id {
     font-size: 11px;
     color: var(--text-2);
+  }
+
+  .provider-status {
+    font-size: 14px;
+    color: var(--text-2);
+  }
+
+  .provider-status.ok {
+    color: var(--green);
+    font-weight: 600;
   }
 </style>

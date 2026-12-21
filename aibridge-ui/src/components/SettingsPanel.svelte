@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { http } from "@tauri-apps/plugin-http";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
@@ -28,7 +29,7 @@
     }
     loadingFallback = true;
     try {
-      const resp = await fetch(`${apiBase}/fallback`);
+      const resp = await http(`${apiBase}/fallback`);
       const data = await resp.json();
       fallbackChains = data.chains || {};
     } catch (e) {
@@ -63,7 +64,7 @@
       .map((s) => s.trim())
       .filter(Boolean);
     try {
-      await fetch(`${apiBase}/fallback`, {
+      await http(`${apiBase}/fallback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider, chain }),
@@ -81,7 +82,7 @@
     if (!apiBase) return;
     if (!confirm($t("settings.fallbackDeleteConfirm", { p: provider }))) return;
     try {
-      await fetch(`${apiBase}/fallback/${encodeURIComponent(provider)}`, {
+      await http(`${apiBase}/fallback/${encodeURIComponent(provider)}`, {
         method: "DELETE",
       });
       await loadFallback();

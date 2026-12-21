@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { http } from "@tauri-apps/plugin-http";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
@@ -17,7 +18,7 @@
     loading = true;
     error = "";
     try {
-      const resp = await fetch(`${apiBase}/usage`);
+      const resp = await http(`${apiBase}/usage`);
       const data = await resp.json();
       stats = data;
     } catch (e) {
@@ -30,7 +31,7 @@
     if (!apiBase) return;
     if (!confirm($t("usage.resetConfirm"))) return;
     try {
-      await fetch(`${apiBase}/usage`, { method: "DELETE" });
+      await http(`${apiBase}/usage`, { method: "DELETE" });
       await loadUsage();
     } catch (e) {
       error = String(e);

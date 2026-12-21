@@ -46,7 +46,12 @@ const dict = {
 
     // Models
     "models.title": "模型",
-    "models.available": "共 {n} 个",
+    "models.summary": "已配置 {configured} / {total}",
+    "models.configured": "已配置 ({n})",
+    "models.configuredTag": "可用",
+    "models.noneConfigured": "尚未配置任何密钥",
+    "models.unconfigured": "未配置 ({n})",
+    "models.allConfigured": "全部已配置",
     "models.refresh": "刷新",
     "models.filterPlaceholder": "筛选模型...",
     "models.loading": "加载模型中...",
@@ -152,7 +157,12 @@ const dict = {
     "keys.saved": "Key for {p} saved",
 
     "models.title": "Models",
-    "models.available": "{n} available",
+    "models.summary": "{configured} of {total} configured",
+    "models.configured": "Configured ({n})",
+    "models.configuredTag": "Ready",
+    "models.noneConfigured": "No keys configured yet",
+    "models.unconfigured": "Not Configured ({n})",
+    "models.allConfigured": "All configured",
     "models.refresh": "Refresh",
     "models.filterPlaceholder": "Filter models...",
     "models.loading": "Loading models...",

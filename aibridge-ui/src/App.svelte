@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { http } from "@tauri-apps/plugin-http";
 
   import Hub from "./components/Hub.svelte";
   import ChatPanel from "./components/ChatPanel.svelte";
@@ -24,7 +25,7 @@
 
   async function api(path, opts = {}) {
     if (!apiBase) throw new Error("Daemon not running");
-    const resp = await fetch(`${apiBase}${path}`, {
+    const resp = await http(`${apiBase}${path}`, {
       headers: { "Content-Type": "application/json" },
       ...opts,
     });
@@ -116,7 +117,7 @@
 {:else if view === "keys"}
   <KeysPanel {apiBase} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
 {:else if view === "models"}
-  <ModelsPanel {apiBase} onBack={back} />
+  <ModelsPanel {apiBase} {keys} onBack={back} />
 {:else if view === "usage"}
   <UsagePanel {apiBase} onBack={back} />
 {:else if view === "audit"}

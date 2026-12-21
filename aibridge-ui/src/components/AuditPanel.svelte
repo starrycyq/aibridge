@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { http } from "@tauri-apps/plugin-http";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
@@ -18,7 +19,7 @@
     loading = true;
     error = "";
     try {
-      const resp = await fetch(`${apiBase}/audit?limit=${limit}`);
+      const resp = await http(`${apiBase}/audit?limit=${limit}`);
       const data = await resp.json();
       entries = data.entries || [];
     } catch (e) {

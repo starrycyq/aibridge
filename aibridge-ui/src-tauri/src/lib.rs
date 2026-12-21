@@ -92,6 +92,7 @@ fn daemon_data_dir() -> PathBuf {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_http::init())
         .manage(DaemonState {
             daemon: Mutex::new(None),
             port: Mutex::new(None),
