@@ -195,14 +195,14 @@ async fn handle_providers(State(state): State<AppState>) -> Json<serde_json::Val
         }));
     }
     // 自定义 provider（keys.json 里不在注册表里的）
-    for (id, kc) in ks.list() {
-        if !known.contains(id) {
+    for (id, _kc) in ks.list() {
+        if !known.contains(id.as_str()) {
             list.push(json!({
                 "id": id,
                 "env_var": "",
                 "configured": true,
                 "custom": true,
-                "base_url": kc.base_url,
+                "base_url": _kc.base_url,
             }));
         }
     }
