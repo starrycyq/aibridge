@@ -181,6 +181,10 @@ async fn handle_v1_models(State(state): State<AppState>) -> Json<serde_json::Val
 async fn handle_providers(State(state): State<AppState>) -> Json<serde_json::Value> {
     let ks = state.key_store.lock().await;
     let mut list = Vec::new();
+    let known: std::collections::HashSet<String> = providers::PROVIDER_ENV_MAP
+        .iter()
+        .map(|(k, _)| k.to_string())
+        .collect();
     for (key, env_var) in providers::PROVIDER_ENV_MAP {
         let configured =
             ks.get(key).is_some() || (!env_var.is_empty() && std::env::var(env_var).is_ok());
@@ -189,6 +193,18 @@ async fn handle_providers(State(state): State<AppState>) -> Json<serde_json::Val
             "env_var": env_var,
             "configured": configured,
         }));
+    }
+    // 自定义 provider（keys.json 里不在注册表里的）
+    for (id, kc) in ks.list() {
+        if !known.contains(id) {
+            list.push(json!({
+                "id": id,
+                "env_var": "",
+                "configured": true,
+                "custom": true,
+                "base_url": kc.base_url,
+            }));
+        }
     }
     drop(ks);
     Json(json!({"ok": true, "providers": list}))

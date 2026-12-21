@@ -110,7 +110,7 @@
 {:else if view === "keys"}
   <KeysPanel {api} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
 {:else if view === "models"}
-  <ModelsPanel {keys} onBack={back} />
+  <ModelsPanel {keys} {providers} onBack={back} />
 {:else if view === "usage"}
   <UsagePanel {api} onBack={back} />
 {:else if view === "audit"}

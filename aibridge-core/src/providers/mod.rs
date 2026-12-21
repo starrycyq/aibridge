@@ -202,7 +202,8 @@ pub fn create_provider(
         "aws-bedrock" => Ok(Box::new(AwsBedrockProvider::new(config)?)),
         "google" => Ok(Box::new(GoogleProvider::new(config)?)),
         _ => {
-            if OPENAI_COMPAT_PROVIDERS.contains(&provider_key) {
+            if OPENAI_COMPAT_PROVIDERS.contains(&provider_key) || config.base_url.is_some() {
+                // 已知 OpenAI 兼容 provider，或自定义 provider（有 base_url）
                 let api_key = config.api_key.clone().unwrap_or_default();
                 let base_url = config.base_url.clone().unwrap_or_default();
                 Ok(Box::new(OpenAiCompatProvider::new(

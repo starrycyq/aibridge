@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
-  let { keys = {}, onBack } = $props();
+  let { keys = {}, providers = [], onBack } = $props();
 
   // 全量 provider 注册表（与 core PROVIDER_ENV_MAP 一致）
   const ALL_PROVIDERS = [
@@ -20,13 +20,22 @@
     { id: "groq", label: "Groq", defaultModel: "llama-3.3-70b-versatile" },
   ];
 
+  // 合并自定义 provider（/providers 返回的 custom=true 的）
+  let customProviders = $derived(
+    providers.filter((p) => p.custom).map((p) => ({
+      id: p.id,
+      label: p.id,
+      defaultModel: "",
+    }))
+  );
+  let allProviders = $derived([...ALL_PROVIDERS, ...customProviders]);
+
   let configured = $derived(
-    ALL_PROVIDERS.filter((p) => keys[p.id])
+    allProviders.filter((p) => keys[p.id])
   );
   let unconfigured = $derived(
-    ALL_PROVIDERS.filter((p) => !keys[p.id])
+    allProviders.filter((p) => !keys[p.id])
   );
-
 </script>
 
 <div class="panel-root">
@@ -35,89 +44,101 @@
       <Icon name="back" size={18} />
     </button>
     <h1>{$t("models.title")}</h1>
-    <span class="header-sub">{$t("models.summary", { configured: configured.length, total: ALL_PROVIDERS.length })}</span>
+    <span class="header-sub">{$t("models.summary", { configured: configured.length, total: allProviders.length })}</span>
   </header>
 
   <div class="panel-content">
-    <!-- 已配置 -->
-    <section class="section">
-      <div class="section-head">
-        <span class="section-title">{$t("models.configured", { n: configured.length })}</span>
-        <span class="tag ok">{$t("models.configuredTag")}</span>
-      </div>
-      {#if configured.length === 0}
-        <p class="section-empty">{$t("models.noneConfigured")}</p>
-      {:else}
-        {#each configured as p}
-          <div class="provider-row">
-            <span class="provider-icon"><Icon name="models" size={16} /></span>
-            <div class="provider-info">
-              <div class="provider-name">{p.label}</div>
-              <div class="provider-id mono">{p.id}:{p.defaultModel}</div>
+    <div class="columns">
+      <!-- 已配置 -->
+      <section class="column">
+        <div class="column-head">
+          <span class="column-title">{$t("models.configured", { n: configured.length })}</span>
+          <span class="tag ok">{$t("models.configuredTag")}</span>
+        </div>
+        {#if configured.length === 0}
+          <p class="column-empty">{$t("models.noneConfigured")}</p>
+        {:else}
+          {#each configured as p}
+            <div class="provider-row">
+              <span class="provider-icon"><Icon name="models" size={16} /></span>
+              <div class="provider-info">
+                <div class="provider-name">{p.label}</div>
+                <div class="provider-id mono">{p.id}:{p.defaultModel}</div>
+              </div>
+              <span class="provider-status ok">✓</span>
             </div>
-            <span class="provider-status ok">✓</span>
-          </div>
-        {/each}
-      {/if}
-    </section>
+          {/each}
+        {/if}
+      </section>
 
-    <!-- 未配置 -->
-    <section class="section">
-      <div class="section-head">
-        <span class="section-title">{$t("models.unconfigured", { n: unconfigured.length })}</span>
-      </div>
-      {#if unconfigured.length === 0}
-        <p class="section-empty">{$t("models.allConfigured")}</p>
-      {:else}
-        {#each unconfigured as p}
-          <div class="provider-row unconfigured">
-            <span class="provider-icon muted"><Icon name="models" size={16} /></span>
-            <div class="provider-info">
-              <div class="provider-name muted">{p.label}</div>
-              <div class="provider-id mono muted">{p.id}:{p.defaultModel}</div>
+      <!-- 未配置 -->
+      <section class="column">
+        <div class="column-head">
+          <span class="column-title">{$t("models.unconfigured", { n: unconfigured.length })}</span>
+        </div>
+        {#if unconfigured.length === 0}
+          <p class="column-empty">{$t("models.allConfigured")}</p>
+        {:else}
+          {#each unconfigured as p}
+            <div class="provider-row unconfigured">
+              <span class="provider-icon muted"><Icon name="models" size={16} /></span>
+              <div class="provider-info">
+                <div class="provider-name muted">{p.label}</div>
+                <div class="provider-id mono muted">{p.id}:{p.defaultModel}</div>
+              </div>
+              <span class="provider-status">—</span>
             </div>
-            <span class="provider-status">—</span>
-          </div>
-        {/each}
-      {/if}
-    </section>
+          {/each}
+        {/if}
+      </section>
+    </div>
   </div>
 </div>
 
 <style>
-  .section {
-    margin-bottom: 24px;
+  .columns {
+    display: flex;
+    gap: 20px;
+    height: 100%;
   }
 
-  .section-head {
+  .column {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .column-head {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-bottom: 10px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
   }
 
-  .section-title {
-    font-size: 13px;
+  .column-title {
+    font-size: 14px;
     font-weight: 600;
     color: var(--text);
   }
 
-  .section-empty {
+  .column-empty {
     font-size: 12px;
     color: var(--text-2);
-    padding: 8px 0;
+    padding: 12px 0;
   }
 
   .provider-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
+    gap: 10px;
+    padding: 8px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 2px;
   }
 
   .provider-row:hover {
@@ -126,12 +147,13 @@
   }
 
   .provider-row.unconfigured {
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
   .provider-icon {
     color: var(--accent);
     display: flex;
+    flex-shrink: 0;
   }
 
   .provider-icon.muted {
@@ -143,13 +165,16 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
   }
 
   .provider-name {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text);
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .provider-name.muted {
@@ -158,13 +183,17 @@
   }
 
   .provider-id {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .provider-status {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--text-2);
+    flex-shrink: 0;
   }
 
   .provider-status.ok {

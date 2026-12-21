@@ -93,6 +93,36 @@
   }
 
   onMount(loadFallback);
+
+  // 自定义 provider
+  let customId = $state("");
+  let customLabel = $state("");
+  let customUrl = $state("");
+  let customKey = $state("");
+  let customModel = $state("");
+
+  async function saveCustomProvider() {
+    if (!customId.trim() || !customUrl.trim() || !customKey.trim()) return;
+    try {
+      await api("/keys", {
+        method: "POST",
+        body: {
+          provider: customId.trim(),
+          key: customKey.trim(),
+          base_url: customUrl.trim(),
+        },
+      });
+      toast = `已添加: ${customLabel || customId}`;
+      customId = "";
+      customLabel = "";
+      customUrl = "";
+      customKey = "";
+      customModel = "";
+      setTimeout(() => (toast = ""), 3000);
+    } catch (e) {
+      toast = `Error: ${e}`;
+    }
+  }
 </script>
 
 <div class="panel-root">
@@ -201,6 +231,48 @@
           </div>
         </div>
       {/if}
+    </section>
+
+    <!-- 自定义提供商 -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>自定义提供商</h2>
+          <p class="hint">添加任意 OpenAI 兼容接口的 provider（名称 + Base URL + Key + 模型名）</p>
+        </div>
+      </div>
+      <div class="custom-form">
+        <div class="edit-row">
+          <label>提供商 ID
+            <input type="text" bind:value={customId} placeholder="my-provider" />
+          </label>
+        </div>
+        <div class="edit-row">
+          <label>显示名称
+            <input type="text" bind:value={customLabel} placeholder="我的提供商" />
+          </label>
+        </div>
+        <div class="edit-row">
+          <label>Base URL
+            <input type="text" bind:value={customUrl} placeholder="https://api.example.com/v1" />
+          </label>
+        </div>
+        <div class="edit-row">
+          <label>API Key
+            <input type="password" bind:value={customKey} placeholder="sk-..." />
+          </label>
+        </div>
+        <div class="edit-row">
+          <label>默认模型
+            <input type="text" bind:value={customModel} placeholder="model-name" />
+          </label>
+        </div>
+        <div class="edit-actions">
+          <button class="btn primary" onclick={saveCustomProvider} disabled={!customId.trim() || !customUrl.trim() || !customKey.trim()}>
+            添加提供商
+          </button>
+        </div>
+      </div>
     </section>
   </div>
 </div>
