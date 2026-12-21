@@ -1,7 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { http } from "@tauri-apps/plugin-http";
+  import { fetch } from "@tauri-apps/plugin-http";
 
   let {
     apiBase = null,
@@ -42,7 +42,7 @@
         msgs.push({ role: m.role, content: m.content });
       }
 
-      const resp = await http(`${apiBase}/v1/chat/completions`, {
+      const resp = await fetch(`${apiBase}/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: selectedModel, messages: msgs, stream: true }),

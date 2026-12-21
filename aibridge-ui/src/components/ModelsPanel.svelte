@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { http } from "@tauri-apps/plugin-http";
+  import { fetch } from "@tauri-apps/plugin-http";
 
   let { apiBase = null, keys = {}, onBack } = $props();
 

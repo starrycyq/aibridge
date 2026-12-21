@@ -1,7 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { http } from "@tauri-apps/plugin-http";
+  import { fetch } from "@tauri-apps/plugin-http";
 
   import Hub from "./components/Hub.svelte";
   import ChatPanel from "./components/ChatPanel.svelte";
@@ -25,7 +25,7 @@
 
   async function api(path, opts = {}) {
     if (!apiBase) throw new Error("Daemon not running");
-    const resp = await http(`${apiBase}${path}`, {
+    const resp = await fetch(`${apiBase}${path}`, {
       headers: { "Content-Type": "application/json" },
       ...opts,
     });

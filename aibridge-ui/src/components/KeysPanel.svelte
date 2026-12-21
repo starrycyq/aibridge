@@ -1,7 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { http } from "@tauri-apps/plugin-http";
+  import { fetch } from "@tauri-apps/plugin-http";
 
   let { apiBase = null, providers = [], keys = {}, onRefresh, onBack } = $props();
 
@@ -30,7 +30,7 @@
     if (!activeProvider || !keyValue.trim() || !apiBase) return;
     saving = true;
     try {
-      await http(`${apiBase}/keys`, {
+      await fetch(`${apiBase}/keys`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
