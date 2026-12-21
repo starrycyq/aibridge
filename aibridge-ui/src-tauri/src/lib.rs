@@ -54,9 +54,13 @@ fn daemon_port(state: State<DaemonState>) -> Result<Option<u16>, String> {
 
 fn find_daemon_exe() -> Result<String, String> {
     let candidates = vec![
+        PathBuf::from("aibridge.exe"),
         PathBuf::from("aibridged.exe"),
+        PathBuf::from("../aibridge.exe"),
         PathBuf::from("../aibridged.exe"),
+        PathBuf::from("../../target/debug/aibridge.exe"),
         PathBuf::from("../../target/debug/aibridged.exe"),
+        PathBuf::from("../../target/release/aibridge.exe"),
         PathBuf::from("../../target/release/aibridged.exe"),
     ];
 

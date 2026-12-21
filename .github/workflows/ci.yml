@@ -67,3 +67,47 @@ jobs:
           path: target/release/aibridge.exe
           if-no-files-found: error
           retention-days: 7
+
+  tauri:
+    name: Build Tauri GUI (Windows)
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-tauri-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Build CLI/daemon binary (for UI to spawn)
+        run: cargo build --release -p aibridge
+
+      - name: npm install (frontend)
+        working-directory: aibridge-ui
+        run: npm install
+
+      - name: Build Tauri app (npm build + cargo build, embeds frontend)
+        run: cargo build --release -p aibridge-ui
+
+      - name: Upload GUI binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: aibridge-gui-windows
+          path: target/release/aibridge-ui.exe
+          if-no-files-found: error
+          retention-days: 7

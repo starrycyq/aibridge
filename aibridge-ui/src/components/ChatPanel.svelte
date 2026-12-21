@@ -131,7 +131,14 @@
       {/if}
       <option value="openai:gpt-4o">openai:gpt-4o</option>
       <option value="deepseek:deepseek-chat">deepseek:deepseek-chat</option>
-      <option value="zhipu:glm-4-flash">zhipu:glm-4-flash</option>
+      <option value="zhipu:glm-4.7-flash">zhipu:glm-4.7-flash</option>
+      <option value="agnes:agnes-2.5-flash">agnes:agnes-2.5-flash</option>
+      <option value="modelscope:XingChen-AGI/Xing4.0-29B-A4B">modelscope:XingChen-AGI/Xing4.0-29B-A4B</option>
+      <option value="tongyi:glm-5.4">tongyi:glm-5.4</option>
+      <option value="teleai:xing4.1-preview">teleai:xing4.1-preview</option>
+      <option value="volc:deepseek-v4-1-flash-261214">volc:deepseek-v4-1-flash-261214</option>
+      <option value="xfyun:spark-x2.6-4b">xfyun:spark-x2.6-4b</option>
+      <option value="hunyuan:hy4-flash">hunyuan:hy4-flash</option>
     </select>
     <button class="btn ghost sm" onclick={clearChat} disabled={streaming || messages.length === 0}>{$t("chat.clear")}</button>
   </header>
