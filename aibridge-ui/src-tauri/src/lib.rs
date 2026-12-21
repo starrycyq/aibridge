@@ -162,8 +162,7 @@ fn api_request(
         return Err(format!("HTTP {}: {}", status, text));
     }
 
-    serde_json::from_str(&text)
-        .map_err(|e| format!("parse error: {}", e))
+    serde_json::from_str(&text).map_err(|e| format!("parse error: {}", e))
 }
 
 pub fn run() {
@@ -174,7 +173,9 @@ pub fn run() {
             port: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
-            start_daemon, daemon_port, api_request
+            start_daemon,
+            daemon_port,
+            api_request
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
