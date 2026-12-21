@@ -101,14 +101,17 @@ jobs:
         working-directory: aibridge-ui
         run: npm install
 
-      - name: Build Tauri app (tauri build: 前端构建 + 嵌入进 exe)
+      - name: Build frontend (vite build → dist/)
         working-directory: aibridge-ui
-        run: npx tauri build
+        run: npm run build
+
+      - name: Build Tauri app (cargo build embeds dist/ into exe)
+        run: cargo build --release -p aibridge-ui
 
       - name: Upload GUI binary
         uses: actions/upload-artifact@v4
         with:
           name: aibridge-gui-windows
-          path: aibridge-ui/src-tauri/target/release/aibridge-ui.exe
+          path: target/release/aibridge-ui.exe
           if-no-files-found: error
           retention-days: 7
