@@ -32,6 +32,7 @@
       providers = data.providers || [];
     } catch (e) {
       console.error("Failed to load providers:", e);
+      bootError = String(e);
     }
   }
 
