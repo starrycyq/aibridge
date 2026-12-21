@@ -8,13 +8,9 @@ fn main() {
         // GUI 模式：无参数，隐藏控制台窗口后打开 Tauri
         #[cfg(windows)]
         {
-            type HWND = *mut std::ffi::c_void;
-            extern "system" {
-                fn ShowWindow(hwnd: HWND, nCmdShow: i32) -> i32;
-                fn GetConsoleWindow() -> HWND;
-            }
+            use windows_sys::Win32::System::Console::GetConsoleWindow;
+            use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
             unsafe {
-                const SW_HIDE: i32 = 0;
                 let hwnd = GetConsoleWindow();
                 if hwnd != std::ptr::null_mut() {
                     ShowWindow(hwnd, SW_HIDE);

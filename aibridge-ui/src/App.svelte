@@ -127,9 +127,11 @@
   />
 {/if}
 
+{#if view === "hub"}
 <button class="lang-switch" onclick={toggleLang} aria-label="Switch language" title={$lang === "zh" ? "切换到 English" : "Switch to 中文"}>
   {$t("lang.label")}
 </button>
+{/if}
 
 <style>
   :global(body) {

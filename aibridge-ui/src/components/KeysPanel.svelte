@@ -1,7 +1,6 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  
 
   let { api = null, providers = [], keys = {}, onRefresh, onBack } = $props();
 
@@ -11,7 +10,12 @@
   let saving = $state(false);
   let toast = $state("");
 
-  let configuredCount = $derived(Object.keys(keys).length);
+  let configured = $derived(
+    providers.filter((p) => keys[p.id])
+  );
+  let unconfigured = $derived(
+    providers.filter((p) => !keys[p.id])
+  );
 
   function openSet(providerId) {
     activeProvider = providerId;
@@ -57,7 +61,7 @@
       <Icon name="back" size={18} />
     </button>
     <h1>{$t("keys.title")}</h1>
-    <span class="header-sub">{$t("keys.configured", { n: configuredCount, total: providers.length })}</span>
+    <span class="header-sub">{$t("keys.configured", { n: configured.length, total: providers.length })}</span>
   </header>
 
   <div class="panel-content">
@@ -71,26 +75,42 @@
         <p class="hint">{$t("keys.daemonHint")}</p>
       </div>
     {:else}
-      <div class="provider-grid">
-        {#each providers as p}
-          <div class="provider-card" class:configured={keys[p.id]}>
-            <div class="provider-head">
-              <div class="provider-name mono">{p.id}</div>
-              {#if keys[p.id]}
-                <span class="tag ok"><Icon name="check" size={11} /> {$t("keys.set")}</span>
-              {:else}
-                <span class="tag">{$t("keys.unset")}</span>
-              {/if}
-            </div>
-            <div class="provider-env">{p.env_var || $t("keys.noEnv")}</div>
-            {#if keys[p.id]}
-              <div class="key-masked mono">{keys[p.id]}</div>
-            {/if}
-            <button class="btn sm" onclick={() => openSet(p.id)}>
-              {keys[p.id] ? $t("keys.updateAction") : $t("keys.setAction")}
-            </button>
+      <div class="columns">
+        <!-- 已配置 -->
+        <section class="column">
+          <div class="column-head">
+            <span class="column-title">{$t("keys.configured", { n: configured.length })}</span>
+            <span class="tag ok">{$t("keys.set")}</span>
           </div>
-        {/each}
+          {#each configured as p}
+            <div class="provider-row">
+              <div class="provider-info">
+                <div class="provider-name mono">{p.id}</div>
+                <div class="provider-env">{p.env_var || $t("keys.noEnv")}</div>
+                {#if keys[p.id]}
+                  <div class="key-masked mono">{keys[p.id]}</div>
+                {/if}
+              </div>
+              <button class="btn sm" onclick={() => openSet(p.id)}>{$t("keys.updateAction")}</button>
+            </div>
+          {/each}
+        </section>
+
+        <!-- 未配置 -->
+        <section class="column">
+          <div class="column-head">
+            <span class="column-title">{$t("keys.unconfigured", { n: unconfigured.length })}</span>
+          </div>
+          {#each unconfigured as p}
+            <div class="provider-row unconfigured">
+              <div class="provider-info">
+                <div class="provider-name mono">{p.id}</div>
+                <div class="provider-env">{p.env_var || $t("keys.noEnv")}</div>
+              </div>
+              <button class="btn sm" onclick={() => openSet(p.id)}>{$t("keys.setAction")}</button>
+            </div>
+          {/each}
+        </section>
       </div>
     {/if}
   </div>
@@ -133,49 +153,74 @@
   .toast {
     background: rgba(99, 102, 241, 0.12);
     border: 1px solid rgba(99, 102, 241, 0.3);
-    color: #a5b4fc;
+    color: var(--accent);
     padding: 8px 14px;
     border-radius: var(--radius-sm);
     font-size: 12px;
     margin-bottom: 16px;
   }
 
-  .provider-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 12px;
-  }
-
-  .provider-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
+  .columns {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    transition: border-color 0.15s;
+    gap: 20px;
+    height: 100%;
   }
 
-  .provider-card.configured {
-    border-color: rgba(34, 197, 94, 0.25);
+  .column {
+    flex: 1;
+    min-width: 0;
   }
 
-  .provider-card:hover {
-    border-color: var(--accent);
-  }
-
-  .provider-head {
+  .column-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .column-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .provider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 2px;
+  }
+
+  .provider-row:hover {
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  .provider-row.unconfigured {
+    opacity: 0.55;
+  }
+
+  .provider-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
   }
 
   .provider-name {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12px;
     color: var(--text);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .provider-env {
@@ -184,17 +229,13 @@
   }
 
   .key-masked {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--green);
     background: rgba(34, 197, 94, 0.08);
-    padding: 4px 8px;
+    padding: 3px 6px;
     border-radius: var(--radius-sm);
     word-break: break-all;
-  }
-
-  .provider-card .btn {
-    align-self: flex-start;
-    margin-top: 4px;
+    margin-top: 2px;
   }
 
   .modal-overlay {
