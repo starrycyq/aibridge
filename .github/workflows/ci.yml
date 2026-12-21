@@ -36,40 +36,8 @@ jobs:
       - name: cargo test --workspace
         run: cargo test --workspace
 
-  release:
-    name: Build Release Binary
-    runs-on: windows-latest
-    needs: build
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: cargo build --release -p aibridge
-        run: cargo build --release -p aibridge
-
-      - name: Upload binary
-        uses: actions/upload-artifact@v4
-        with:
-          name: aibridge-windows
-          path: target/release/aibridge.exe
-          if-no-files-found: error
-          retention-days: 7
-
   tauri:
-    name: Build Tauri GUI (Windows)
+    name: Build Unified Binary (CLI + GUI)
     runs-on: windows-latest
     needs: build
     steps:
@@ -94,21 +62,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Build CLI/daemon binary (for UI to spawn)
-        run: cargo build --release -p aibridge
-
       - name: npm install (frontend + tauri CLI)
         working-directory: aibridge-ui
         run: npm install
 
-      - name: tauri build (正确嵌入前端资源进 exe)
+      - name: tauri build (CLI + GUI 统一二进制)
         working-directory: aibridge-ui
         run: npm run tauri build
 
-      - name: Upload GUI binary
+      - name: Upload unified binary
         uses: actions/upload-artifact@v4
         with:
-          name: aibridge-gui-windows
-          path: target/release/aibridge-ui.exe
+          name: aibridge-windows
+          path: target/release/aibridge.exe
           if-no-files-found: error
           retention-days: 7

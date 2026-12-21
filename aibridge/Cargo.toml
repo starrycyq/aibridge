@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Unified LLM CLI — 30+ providers, one API"
 
+[lib]
+name = "aibridge_lib"
+path = "src/lib.rs"
+
 [[bin]]
 name = "aibridge"
 path = "src/main.rs"
