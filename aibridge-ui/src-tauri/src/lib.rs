@@ -20,7 +20,7 @@ fn start_daemon(state: State<DaemonState>) -> Result<u16, String> {
     let exe = find_daemon_exe()?;
 
     let mut cmd = Command::new(&exe);
-    cmd.arg("start").arg("--port").arg("0");
+    cmd.arg("daemon").arg("start").arg("--port").arg("0");
     // Windows: 隐藏 aibridged 子进程的控制台窗口
     #[cfg(windows)]
     {
