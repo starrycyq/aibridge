@@ -16,6 +16,15 @@ fn start_daemon(state: State<DaemonState>) -> Result<u16, String> {
         return Ok(port);
     }
 
+    // 检查 port 文件（CLI 或上次 GUI 起的 daemon 可能还在跑）
+    let port_file = daemon_data_dir().join("port");
+    if let Ok(port_str) = std::fs::read_to_string(&port_file) {
+        if let Ok(port) = port_str.trim().parse::<u16>() {
+            *port_guard = Some(port);
+            return Ok(port);
+        }
+    }
+
     let mut daemon_guard = state.daemon.lock().map_err(|e| e.to_string())?;
     let exe = find_daemon_exe()?;
 
@@ -48,8 +57,21 @@ fn start_daemon(state: State<DaemonState>) -> Result<u16, String> {
 
 #[tauri::command]
 fn daemon_port(state: State<DaemonState>) -> Result<Option<u16>, String> {
-    let port = state.port.lock().map_err(|e| e.to_string())?;
-    Ok(*port)
+    // 先查内存状态（GUI 自己 spawn 的）
+    {
+        let port = state.port.lock().map_err(|e| e.to_string())?;
+        if let Some(p) = *port {
+            return Ok(Some(p));
+        }
+    }
+    // 再读 port 文件（CLI 或上次 GUI 起的 daemon）
+    let port_file = daemon_data_dir().join("port");
+    if let Ok(port_str) = std::fs::read_to_string(&port_file) {
+        if let Ok(port) = port_str.trim().parse::<u16>() {
+            return Ok(Some(port));
+        }
+    }
+    Ok(None)
 }
 
 fn find_daemon_exe() -> Result<String, String> {
