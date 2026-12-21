@@ -114,7 +114,7 @@ fn daemon_data_dir() -> PathBuf {
 /// 通用 HTTP 请求（Rust 侧发请求，绕过 WebView 代理）
 #[tauri::command]
 async fn api_request(
-    state: State<DaemonState>,
+    state: State<'_, DaemonState>,
     path: String,
     method: Option<String>,
     body: Option<serde_json::Value>,
@@ -134,7 +134,10 @@ async fn api_request(
     };
 
     let url = format!("http://127.0.0.1:{}{}", port, path);
-    let method: reqwest::Method = method.parse().unwrap_or(reqwest::Method::GET);
+    let method: reqwest::Method = method
+        .unwrap_or("GET".to_string())
+        .parse()
+        .unwrap_or(reqwest::Method::GET);
 
     let client = reqwest::Client::builder()
         .no_proxy()
