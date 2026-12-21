@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "cortex",
+        "title": "aibridge",
         "width": 1000,
         "height": 700,
         "minWidth": 700,

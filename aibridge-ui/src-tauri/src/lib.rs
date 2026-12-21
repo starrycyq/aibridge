@@ -111,15 +111,71 @@ fn daemon_data_dir() -> PathBuf {
     PathBuf::from(home).join(".aibridged")
 }
 
+/// 通用 HTTP 请求（Rust 侧发请求，绕过 WebView 代理）
+#[tauri::command]
+fn api_request(
+    state: State<DaemonState>,
+    path: String,
+    method: Option<String>,
+    body: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let port = {
+        let port_guard = state.port.lock().map_err(|e| e.to_string())?;
+        if let Some(p) = *port_guard {
+            p
+        } else {
+            // 读 port 文件
+            let port_file = daemon_data_dir().join("port");
+            std::fs::read_to_string(&port_file)
+                .ok()
+                .and_then(|s| s.trim().parse::<u16>().ok())
+                .ok_or("daemon not running")?
+        }
+    };
+
+    let url = format!("http://127.0.0.1:{}{}", port, path);
+    let method = method.unwrap_or_else(|| "GET".to_string());
+
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let mut builder = client.request(&method, &url);
+
+    if let Some(b) = &body {
+        builder = builder.json(b);
+    }
+
+    let resp = builder
+        .send()
+        .await
+        .map_err(|e| format!("HTTP error: {}", e))?;
+
+    let status = resp.status();
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("read error: {}", e))?;
+
+    if !status.is_success() {
+        return Err(format!("HTTP {}: {}", status, text));
+    }
+
+    serde_json::from_str(&text)
+        .map_err(|e| format!("parse error: {}", e))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_http::init())
         .manage(DaemonState {
             daemon: Mutex::new(None),
             port: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![start_daemon, daemon_port])
+        .invoke_handler(tauri::generate_handler![
+            start_daemon, daemon_port, api_request
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

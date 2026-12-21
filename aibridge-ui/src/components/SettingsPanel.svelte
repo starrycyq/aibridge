@@ -1,11 +1,11 @@
 <script>
   import { onMount } from "svelte";
-  import { fetch } from "@tauri-apps/plugin-http";
+  
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
   let {
-    apiBase = null,
+    api = null,
     systemPrompt = $bindable("You are a helpful assistant."),
     selectedModel = $bindable("openai:gpt-4o"),
     providers = [],
@@ -23,13 +23,13 @@
   let configuredProviders = $derived(providers.filter((p) => keys[p.id]));
 
   async function loadFallback() {
-    if (!apiBase) {
+    if (!api) {
       loadingFallback = false;
       return;
     }
     loadingFallback = true;
     try {
-      const resp = await fetch(`${apiBase}/fallback`);
+      const resp = await api(`/fallback`);
       const data = await resp.json();
       fallbackChains = data.chains || {};
     } catch (e) {
@@ -58,16 +58,16 @@
 
   async function saveFallback() {
     const provider = editingProvider.trim();
-    if (!provider || !apiBase) return;
+    if (!provider || !api) return;
     const chain = editingChain
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
     try {
-      await fetch(`${apiBase}/fallback`, {
+      await api(`/fallback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, chain }),
+        body: { provider, chain }),
       });
       await loadFallback();
       toast = $t("settings.fallbackSaved", { p: provider });
@@ -79,10 +79,10 @@
   }
 
   async function deleteFallback(provider) {
-    if (!apiBase) return;
+    if (!api) return;
     if (!confirm($t("settings.fallbackDeleteConfirm", { p: provider }))) return;
     try {
-      await fetch(`${apiBase}/fallback/${encodeURIComponent(provider)}`, {
+      await api(`/fallback/${encodeURIComponent(provider)}`, {
         method: "DELETE",
       });
       await loadFallback();

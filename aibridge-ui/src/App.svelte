@@ -1,7 +1,6 @@
 <script>
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { fetch } from "@tauri-apps/plugin-http";
 
   import Hub from "./components/Hub.svelte";
   import ChatPanel from "./components/ChatPanel.svelte";
@@ -21,15 +20,10 @@
   let selectedModel = $state("openai:gpt-4o");
   let bootError = $state("");
 
-  let apiBase = $derived(daemonPort ? `http://127.0.0.1:${daemonPort}` : null);
-
   async function api(path, opts = {}) {
-    if (!apiBase) throw new Error("Daemon not running");
-    const resp = await fetch(`${apiBase}${path}`, {
-      headers: { "Content-Type": "application/json" },
-      ...opts,
-    });
-    return resp.json();
+    const method = opts.method || "GET";
+    const body = opts.body || null;
+    return invoke("api_request", { path, method, body });
   }
 
   async function loadProviders() {
@@ -106,8 +100,7 @@
   />
 {:else if view === "chat"}
   <ChatPanel
-    {apiBase}
-    {daemonRunning}
+    {api}
     bind:systemPrompt
     bind:selectedModel
     {providers}
@@ -115,16 +108,16 @@
     onBack={back}
   />
 {:else if view === "keys"}
-  <KeysPanel {apiBase} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
+  <KeysPanel {api} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
 {:else if view === "models"}
-  <ModelsPanel {apiBase} {keys} onBack={back} />
+  <ModelsPanel {keys} onBack={back} />
 {:else if view === "usage"}
-  <UsagePanel {apiBase} onBack={back} />
+  <UsagePanel {api} onBack={back} />
 {:else if view === "audit"}
-  <AuditPanel {apiBase} onBack={back} />
+  <AuditPanel {api} onBack={back} />
 {:else if view === "settings"}
   <SettingsPanel
-    {apiBase}
+    {api}
     bind:systemPrompt
     bind:selectedModel
     {providers}

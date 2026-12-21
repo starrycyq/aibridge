@@ -1,9 +1,9 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { fetch } from "@tauri-apps/plugin-http";
+  
 
-  let { apiBase = null, providers = [], keys = {}, onRefresh, onBack } = $props();
+  let { api = null, providers = [], keys = {}, onRefresh, onBack } = $props();
 
   let activeProvider = $state(null);
   let keyValue = $state("");
@@ -27,13 +27,13 @@
   }
 
   async function saveKey() {
-    if (!activeProvider || !keyValue.trim() || !apiBase) return;
+    if (!activeProvider || !keyValue.trim() || !api) return;
     saving = true;
     try {
-      await fetch(`${apiBase}/keys`, {
+      await api(`/keys`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           provider: activeProvider,
           key: keyValue.trim(),
           base_url: baseUrlValue.trim() || null,

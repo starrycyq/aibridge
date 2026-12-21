@@ -1,10 +1,10 @@
 <script>
   import { onMount } from "svelte";
-  import { fetch } from "@tauri-apps/plugin-http";
+  
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
 
-  let { apiBase = null, onBack } = $props();
+  let { api = null, onBack } = $props();
 
   let entries = $state([]);
   let loading = $state(true);
@@ -12,14 +12,14 @@
   let limit = $state(50);
 
   async function loadAudit() {
-    if (!apiBase) {
+    if (!api) {
       loading = false;
       return;
     }
     loading = true;
     error = "";
     try {
-      const resp = await fetch(`${apiBase}/audit?limit=${limit}`);
+      const resp = await api(`/audit?limit=${limit}`);
       const data = await resp.json();
       entries = data.entries || [];
     } catch (e) {

@@ -1,10 +1,10 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { fetch } from "@tauri-apps/plugin-http";
+  
 
   let {
-    apiBase = null,
+    api = null,
     daemonRunning = false,
     systemPrompt = $bindable("You are a helpful assistant."),
     selectedModel = $bindable("openai:gpt-4o"),
@@ -25,7 +25,7 @@
   }
 
   async function sendMessage() {
-    if (!inputText.trim() || streaming || !apiBase) return;
+    if (!inputText.trim() || streaming || !api) return;
     const userMsg = { role: "user", content: inputText };
     messages = [...messages, userMsg];
     inputText = "";
@@ -42,10 +42,10 @@
         msgs.push({ role: m.role, content: m.content });
       }
 
-      const resp = await fetch(`${apiBase}/v1/chat/completions`, {
+      const resp = await api(`/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: selectedModel, messages: msgs, stream: true }),
+        body: { model: selectedModel, messages: msgs, stream: true }),
       });
 
       if (!resp.ok || !resp.body) {

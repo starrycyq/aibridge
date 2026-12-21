@@ -1,10 +1,8 @@
 <script>
-  import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../i18n.js";
-  import { fetch } from "@tauri-apps/plugin-http";
 
-  let { apiBase = null, keys = {}, onBack } = $props();
+  let { keys = {}, onBack } = $props();
 
   // 全量 provider 注册表（与 core PROVIDER_ENV_MAP 一致）
   const ALL_PROVIDERS = [
@@ -29,7 +27,6 @@
     ALL_PROVIDERS.filter((p) => !keys[p.id])
   );
 
-  onMount(() => {});
 </script>
 
 <div class="panel-root">
