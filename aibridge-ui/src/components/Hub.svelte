@@ -7,7 +7,6 @@
   const nodes = [
     { id: "chat", icon: "chat" },
     { id: "keys", icon: "key" },
-    { id: "models", icon: "models" },
     { id: "usage", icon: "usage" },
     { id: "audit", icon: "audit" },
     { id: "settings", icon: "settings" },

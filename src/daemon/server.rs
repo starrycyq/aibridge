@@ -97,6 +97,10 @@ fn build_router(state: AppState) -> Router {
         .route("/providers", get(handle_providers))
         .route("/keys", post(handle_set_key).get(handle_list_keys))
         .route(
+            "/keys/:provider/models",
+            post(handle_add_model).delete(handle_remove_model),
+        )
+        .route(
             "/sessions",
             get(handle_list_sessions).delete(handle_clear_session),
         )
@@ -232,9 +236,65 @@ async fn handle_set_key(
 
 async fn handle_list_keys(State(state): State<AppState>) -> Json<serde_json::Value> {
     let ks = state.key_store.lock().await;
-    let keys = ks.list_masked();
+    let mut result = serde_json::Map::new();
+    for (id, cfg) in ks.list() {
+        let masked = if cfg.api_key.len() > 8 {
+            format!(
+                "{}...{}",
+                &cfg.api_key[..6],
+                &cfg.api_key[cfg.api_key.len() - 4..]
+            )
+        } else {
+            "****".into()
+        };
+        result.insert(
+            id.clone(),
+            json!({
+                "key": masked,
+                "base_url": cfg.base_url,
+                "models": cfg.models,
+            }),
+        );
+    }
     drop(ks);
-    Json(json!({"ok": true, "keys": keys}))
+    Json(json!({"ok": true, "keys": result}))
+}
+
+#[derive(Deserialize)]
+struct ModelRequest {
+    name: String,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+}
+
+async fn handle_add_model(
+    State(state): State<AppState>,
+    Path(provider): Path<String>,
+    Json(req): Json<ModelRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut ks = state.key_store.lock().await;
+    ks.add_model(
+        &provider,
+        crate::daemon::key_store::ModelConfig {
+            name: req.name,
+            url: req.url,
+            kind: req.kind,
+        },
+    );
+    drop(ks);
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn handle_remove_model(
+    State(state): State<AppState>,
+    Path((provider, name)): Path<(String, String)>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let mut ks = state.key_store.lock().await;
+    ks.remove_model(&provider, &name);
+    drop(ks);
+    Ok(Json(json!({"ok": true})))
 }
 
 async fn handle_list_sessions(State(state): State<AppState>) -> Json<serde_json::Value> {

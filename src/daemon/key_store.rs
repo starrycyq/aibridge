@@ -6,12 +6,24 @@ use serde::{Deserialize, Serialize};
 /// 统一 keys.json schema 标识，Go/Rust 双端共享同一份配置文件
 pub const KEYS_SCHEMA: &str = "aibridged/keys/v1";
 
+/// 单个模型配置
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelConfig {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+}
+
 /// 单个 provider 的凭证配置
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeyConfig {
     pub api_key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<ModelConfig>,
 }
 
 /// keys.json 文件结构（与 Go 端共享）
@@ -59,9 +71,24 @@ impl KeyStore {
             KeyConfig {
                 api_key: api_key.into(),
                 base_url: base_url.map(|s| s.into()),
+                models: Vec::new(),
             },
         );
         self.save();
+    }
+
+    pub fn add_model(&mut self, provider: &str, model: ModelConfig) {
+        if let Some(cfg) = self.keys.get_mut(provider) {
+            cfg.models.push(model);
+            self.save();
+        }
+    }
+
+    pub fn remove_model(&mut self, provider: &str, model_name: &str) {
+        if let Some(cfg) = self.keys.get_mut(provider) {
+            cfg.models.retain(|m| m.name != model_name);
+            self.save();
+        }
     }
 
     pub fn get(&self, provider: &str) -> Option<&KeyConfig> {

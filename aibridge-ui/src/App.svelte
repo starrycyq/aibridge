@@ -4,8 +4,7 @@
 
   import Hub from "./components/Hub.svelte";
   import ChatPanel from "./components/ChatPanel.svelte";
-  import KeysPanel from "./components/KeysPanel.svelte";
-  import ModelsPanel from "./components/ModelsPanel.svelte";
+  import ProviderPanel from "./components/ProviderPanel.svelte";
   import UsagePanel from "./components/UsagePanel.svelte";
   import AuditPanel from "./components/AuditPanel.svelte";
   import SettingsPanel from "./components/SettingsPanel.svelte";
@@ -108,10 +107,8 @@
     {keys}
     onBack={back}
   />
-{:else if view === "keys"}
-  <KeysPanel {api} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
-{:else if view === "models"}
-  <ModelsPanel {keys} {providers} onBack={back} />
+{:else if view === "keys" || view === "models"}
+  <ProviderPanel {api} {providers} {keys} onRefresh={refreshKeys} onBack={back} />
 {:else if view === "usage"}
   <UsagePanel {api} onBack={back} />
 {:else if view === "audit"}
