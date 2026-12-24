@@ -9,10 +9,6 @@ description = "Unified LLM CLI — 30+ providers, one API"
 name = "aibridge_lib"
 path = "src/lib.rs"
 
-[[bin]]
-name = "aibridge"
-path = "src/main.rs"
-
 [dependencies]
 aibridge-core = { path = "../aibridge-core", features = ["cli"] }
 aibridged = { path = "../aibridged" }

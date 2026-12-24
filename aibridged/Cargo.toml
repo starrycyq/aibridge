@@ -9,10 +9,6 @@ description = "AI daemon — unified LLM gateway for all providers"
 name = "aibridged"
 path = "src/lib.rs"
 
-[[bin]]
-name = "aibridged"
-path = "src/main.rs"
-
 [dependencies]
 aibridge-core = { path = "../aibridge-core" }
 tokio = { version = "1", features = ["full"] }
