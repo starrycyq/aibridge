@@ -1,20 +1,22 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() > 1 {
-        // CLI 模式：分配控制台（AllocConsole 后 println! 自动写入新控制台）
-        #[cfg(windows)]
-        {
-            use windows_sys::Win32::System::Console::AllocConsole;
-            unsafe {
-                AllocConsole();
-            }
-        }
+        // CLI 模式：有命令行参数，走 CLI 逻辑（stdout 正常输出）
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         rt.block_on(aibridge::cli::run_cli()).expect("cli");
     } else {
-        // GUI 模式：无参数，打开 Tauri 窗口（不分配控制台）
+        // GUI 模式：无参数，隐藏控制台窗口后打开 Tauri
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Console::GetConsoleWindow;
+            use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+            unsafe {
+                let hwnd = GetConsoleWindow();
+                if hwnd != std::ptr::null_mut() {
+                    ShowWindow(hwnd, SW_HIDE);
+                }
+            }
+        }
         aibridge_ui_lib::run()
     }
 }
