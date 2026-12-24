@@ -166,7 +166,7 @@ fn migrate_keys(mut keys: HashMap<String, KeyConfig>) -> HashMap<String, KeyConf
                 cfg.base_url = Some(url.to_string());
             }
             if cfg.models.is_empty() {
-                if let Some(&[ref models]) = default_models.iter().find(|(k, _)| k == id) {
+                if let Some((_, models)) = default_models.iter().find(|(k, _)| k == id) {
                     cfg.models = models
                         .iter()
                         .map(|&m| ModelConfig {
