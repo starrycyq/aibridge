@@ -50,12 +50,10 @@ impl KeyStore {
         let path = PathBuf::from(data_dir).join("keys.json");
         let keys = if path.exists() {
             let raw = std::fs::read_to_string(&path).unwrap_or_default();
-            // 优先按新格式解析
             if let Ok(file) = serde_json::from_str::<KeysFile>(&raw) {
-                file.providers
+                migrate_keys(file.providers)
             } else if let Ok(legacy) = serde_json::from_str::<HashMap<String, KeyConfig>>(&raw) {
-                // 兼容旧格式（无 $schema 包裹层），读入后自动升级
-                legacy
+                migrate_keys(legacy)
             } else {
                 HashMap::new()
             }
@@ -134,6 +132,54 @@ impl KeyStore {
             let _ = std::fs::write(&self.path, data);
         }
     }
+}
+
+/// 迁移旧 keys.json：给已知 provider 补 base_url + models 默认值
+fn migrate_keys(mut keys: HashMap<String, KeyConfig>) -> HashMap<String, KeyConfig> {
+    let defaults: &[(&str, &str)] = &[
+        ("agnes", "https://apihub.agnes-ai.com/v1"),
+        ("modelscope", "https://api-inference.modelscope.cn/v1"),
+        (
+            "tongyi",
+            "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        ),
+        ("teleai", "https://api-maas.teleai.com.cn/v1"),
+        ("volc", "https://ark.cn-beijing.volces.com/api/v3"),
+        ("xfyun", "https://maas-api.cn-huabei-1.xf-yun.com/v2"),
+        ("hunyuan", "https://tokenhub.tencentmaas.com/v1"),
+        ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
+    ];
+    let default_models: &[(&str, &[&str])] = &[
+        ("agnes", &["agnes-2.5-flash", "agnes-image-2.1-flash"]),
+        ("modelscope", &["XingChen-AGI/Xing4.0-29B-A4B"]),
+        ("tongyi", &["glm-5.4", "qwen-image-2.1-pro"]),
+        ("teleai", &["xing4.1-preview"]),
+        ("volc", &["deepseek-v4-1-flash-261214"]),
+        ("xfyun", &["spark-x2.6-4b"]),
+        ("hunyuan", &["hy4-flash"]),
+        ("zhipu", &["glm-4.7-flash"]),
+    ];
+    for (id, url) in defaults {
+        let cfg = keys.get_mut(*id);
+        if let Some(cfg) = cfg {
+            if cfg.base_url.is_none() {
+                cfg.base_url = Some(url.to_string());
+            }
+            if cfg.models.is_empty() {
+                if let Some(&[ref models]) = default_models.iter().find(|(k, _)| k == id) {
+                    cfg.models = models
+                        .iter()
+                        .map(|&m| ModelConfig {
+                            name: m.to_string(),
+                            url: None,
+                            kind: Some("chat".to_string()),
+                        })
+                        .collect();
+                }
+            }
+        }
+    }
+    keys
 }
 
 #[cfg(test)]
