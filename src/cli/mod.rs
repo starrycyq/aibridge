@@ -900,8 +900,9 @@ pub async fn run_cli() -> anyhow::Result<()> {
                         Err(e) => eprintln!("Failed: {}", e),
                     }
                 } else {
-                    let ks =
-                        crate::daemon::key_store::KeyStore::new(&default_data_dir().to_string_lossy());
+                    let ks = crate::daemon::key_store::KeyStore::new(
+                        &default_data_dir().to_string_lossy(),
+                    );
                     let keys = ks.list_masked();
                     if keys.is_empty() {
                         println!("No keys configured.");
