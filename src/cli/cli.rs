@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use aibridge_core::message::ChatMessage;
+use crate::message::ChatMessage;
 
 #[derive(Parser)]
 #[command(
@@ -242,19 +242,19 @@ async fn download_to(url: &str, path: &PathBuf) -> anyhow::Result<()> {
 
 /// CLI 默认走 daemon：key 在 keys.json 里，代码/agent 不需要碰 key。
 /// --direct 时直连 provider（需要环境变量里有 API key），跳过 daemon 检查。
-fn build_client(direct: bool) -> aibridge_core::Client {
+fn build_client(direct: bool) -> crate::Client {
     if direct {
-        aibridge_core::Client::new()
+        crate::Client::new()
     } else {
-        aibridge_core::Client::builder().auto_daemon().build()
+        crate::Client::builder().auto_daemon().build()
     }
 }
 
 /// 确认 daemon 可用：Daemon 模式做健康检查；没发现 daemon 则给出可执行的提示。
 /// 仅在未传 --direct 时调用（--direct 表示用户明确要直连，不检查）。
-async fn check_daemon(client: &aibridge_core::Client) -> Result<(), String> {
+async fn check_daemon(client: &crate::Client) -> Result<(), String> {
     match client.mode() {
-        aibridge_core::ClientMode::Daemon { base_url } => {
+        crate::ClientMode::Daemon { base_url } => {
             let hc = reqwest::Client::builder()
                 .no_proxy()
                 .build()
@@ -272,7 +272,7 @@ async fn check_daemon(client: &aibridge_core::Client) -> Result<(), String> {
                 )),
             }
         }
-        aibridge_core::ClientMode::Direct => Err(
+        crate::ClientMode::Direct => Err(
             "no daemon discovered. Start it with `aibridge daemon start`, or pass --direct with the provider API key in your environment.".into(),
         ),
     }
@@ -310,7 +310,7 @@ fn ctx_from_keys(keys: &[(String, String, Option<String>)]) -> CtxInfo {
             provider: p.clone(),
             masked_key: masked.clone(),
             base_url: base_url.clone(),
-            default_model: aibridge_core::providers::default_model(p).to_string(),
+            default_model: crate::providers::default_model(p).to_string(),
         })
         .collect();
 
@@ -326,7 +326,7 @@ fn ctx_from_keys(keys: &[(String, String, Option<String>)]) -> CtxInfo {
 
 /// 组装 ctx：daemon 在跑就拉它的 keys（脱敏），否则回退读本地 keys.json
 async fn build_context() -> CtxInfo {
-    if let Some(ep) = aibridge_core::DaemonEndpoint::discover() {
+    if let Some(ep) = crate::DaemonEndpoint::discover() {
         let http = reqwest::Client::builder()
             .no_proxy()
             .build()
@@ -378,7 +378,7 @@ async fn build_context() -> CtxInfo {
 
     // daemon 不在：回退读本地 keys.json，至少让用户看到配了什么
     let dd = default_data_dir();
-    let ks = aibridged::key_store::KeyStore::new(&dd.to_string_lossy());
+    let ks = crate::daemon::key_store::KeyStore::new(&dd.to_string_lossy());
     let keys: Vec<(String, String, Option<String>)> = ks
         .list_masked()
         .into_iter()
@@ -509,7 +509,7 @@ pub async fn run_cli() -> anyhow::Result<()> {
             println!("Supported providers (30+):");
             println!("{:<20} {:<30} {}", "Provider", "Env Variable", "Type");
             println!("{:-<20} {:-<30} {:-<10}", "", "", "");
-            for (key, env_var) in aibridge_core::providers::PROVIDER_ENV_MAP {
+            for (key, env_var) in crate::providers::PROVIDER_ENV_MAP {
                 let provider_type = if *env_var == "AWS_ACCESS_KEY_ID" {
                     "native"
                 } else if ["anthropic", "gemini", "cohere", "mistral", "deepgram"].contains(key) {
@@ -531,7 +531,7 @@ pub async fn run_cli() -> anyhow::Result<()> {
             file,
             language,
         } => {
-            let client = aibridge_core::Client::new();
+            let client = crate::Client::new();
             let audio_data = tokio::fs::read(&file).await?;
             let filename = file.file_name().and_then(|s| s.to_str());
             let result = client
@@ -626,7 +626,7 @@ pub async fn run_cli() -> anyhow::Result<()> {
                                     .get("stream")
                                     .and_then(|s| s.as_bool())
                                     .unwrap_or(false);
-                                let client = aibridge_core::Client::new();
+                                let client = crate::Client::new();
                                 if stream_req {
                                     let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n").await;
                                     if let Ok(mut s) = client
@@ -680,12 +680,12 @@ pub async fn run_cli() -> anyhow::Result<()> {
                 let dd = data_dir.unwrap_or_else(default_data_dir);
                 std::fs::create_dir_all(&dd)?;
                 let key_store = std::sync::Arc::new(tokio::sync::Mutex::new(
-                    aibridged::key_store::KeyStore::new(&dd.to_string_lossy()),
+                    crate::daemon::key_store::KeyStore::new(&dd.to_string_lossy()),
                 ));
                 let sessions = std::sync::Arc::new(tokio::sync::Mutex::new(
-                    aibridged::session::SessionManager::new(&dd.to_string_lossy()),
+                    crate::daemon::session::SessionManager::new(&dd.to_string_lossy()),
                 ));
-                let daemon = aibridged::server::Daemon::new(key_store, sessions, dd);
+                let daemon = crate::daemon::server::Daemon::new(key_store, sessions, dd);
                 daemon.run(port).await?;
             }
             DaemonAction::Status => match find_daemon_port() {
@@ -847,7 +847,7 @@ pub async fn run_cli() -> anyhow::Result<()> {
                 } else {
                     let dd = default_data_dir();
                     std::fs::create_dir_all(&dd)?;
-                    let mut ks = aibridged::key_store::KeyStore::new(&dd.to_string_lossy());
+                    let mut ks = crate::daemon::key_store::KeyStore::new(&dd.to_string_lossy());
                     ks.set(&provider, &key, base_url.as_deref());
                     println!("Key set for '{}' (local)", provider);
                 }
@@ -901,7 +901,7 @@ pub async fn run_cli() -> anyhow::Result<()> {
                     }
                 } else {
                     let ks =
-                        aibridged::key_store::KeyStore::new(&default_data_dir().to_string_lossy());
+                        crate::daemon::key_store::KeyStore::new(&default_data_dir().to_string_lossy());
                     let keys = ks.list_masked();
                     if keys.is_empty() {
                         println!("No keys configured.");

@@ -16,16 +16,16 @@ use serde_json::json;
 use tokio::sync::Mutex;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
-use aibridge_core::client::Client;
-use aibridge_core::message::{ChatMessage, Tool, ToolCall};
-use aibridge_core::provider::{ImageProvider, ProviderConfig, ProviderFactory, VideoProvider};
-use aibridge_core::providers;
+use crate::client::Client;
+use crate::message::{ChatMessage, Tool, ToolCall};
+use crate::provider::{ImageProvider, ProviderConfig, ProviderFactory, VideoProvider};
+use crate::providers;
 
-use crate::audit::{AuditEntry, AuditLog};
-use crate::fallback::FallbackManager;
-use crate::key_store::KeyStore;
-use crate::session::SessionManager;
-use crate::usage::UsageTracker;
+use crate::daemon::audit::{AuditEntry, AuditLog};
+use crate::daemon::fallback::FallbackManager;
+use crate::daemon::key_store::KeyStore;
+use crate::daemon::session::SessionManager;
+use crate::daemon::usage::UsageTracker;
 
 /// 应用共享状态
 #[derive(Clone)]
@@ -389,7 +389,7 @@ fn get_config_for(provider_key: &str, key_store: &KeyStore) -> ProviderConfig {
 fn expand_model_label(model: &str) -> String {
     if let Some((p, m)) = model.split_once(':') {
         if m.is_empty() || m == "*" {
-            return format!("{}:{}", p, aibridge_core::providers::default_model(p));
+            return format!("{}:{}", p, crate::providers::default_model(p));
         }
     }
     model.to_string()
@@ -417,7 +417,7 @@ async fn handle_v1_images(
     let raw_model = req
         .model
         .clone()
-        .unwrap_or_else(|| aibridge_core::providers::default_media_model("image").to_string());
+        .unwrap_or_else(|| crate::providers::default_media_model("image").to_string());
     let model = expand_model_label(&raw_model);
     let (provider_key, model_name) = model
         .split_once(':')
@@ -428,7 +428,7 @@ async fn handle_v1_images(
         let ks = state.key_store.lock().await;
         get_config_for(&provider_key, &ks)
     };
-    let provider = aibridge_core::providers::create_image_provider(&provider_key, config)
+    let provider = crate::providers::create_image_provider(&provider_key, config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider
@@ -469,7 +469,7 @@ async fn handle_v1_videos(
     let raw_model = req
         .model
         .clone()
-        .unwrap_or_else(|| aibridge_core::providers::default_media_model("video").to_string());
+        .unwrap_or_else(|| crate::providers::default_media_model("video").to_string());
     let model = expand_model_label(&raw_model);
     let (provider_key, model_name) = model
         .split_once(':')
@@ -480,7 +480,7 @@ async fn handle_v1_videos(
         let ks = state.key_store.lock().await;
         get_config_for(&provider_key, &ks)
     };
-    let provider = aibridge_core::providers::create_video_provider(&provider_key, config)
+    let provider = crate::providers::create_video_provider(&provider_key, config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider
@@ -507,7 +507,7 @@ async fn handle_v1_video_get(
         let ks = state.key_store.lock().await;
         get_config_for(&provider, &ks)
     };
-    let provider = aibridge_core::providers::create_video_provider(&provider, config)
+    let provider = crate::providers::create_video_provider(&provider, config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider
@@ -791,7 +791,7 @@ async fn handle_v1_transcriptions(
         let ks = state.key_store.lock().await;
         get_config_for(&provider_key, &ks)
     };
-    let provider = aibridge_core::providers::bailian_voice::BailianVoiceProvider::new(config)
+    let provider = crate::providers::bailian_voice::BailianVoiceProvider::new(config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider
@@ -828,7 +828,7 @@ async fn handle_v1_tts(
         let ks = state.key_store.lock().await;
         get_config_for(&provider_key, &ks)
     };
-    let provider = aibridge_core::providers::create_voice_provider(&provider_key, config)
+    let provider = crate::providers::create_voice_provider(&provider_key, config)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let result = provider
